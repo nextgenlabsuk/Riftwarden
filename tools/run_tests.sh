@@ -4,7 +4,7 @@
 set -uo pipefail
 cd "$(dirname "$0")/.."
 GODOT="${GODOT:-godot}"
-mkdir -p build
+mkdir -p build && touch build/.gdignore
 LOG=build/test_output.log
 
 # Import first so class_name scripts and resources are registered.

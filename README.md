@@ -30,6 +30,20 @@ The script imports the project, runs every `tests/**/test_*.gd`, and fails if an
 | [docs/STAGE1_IMPLEMENTATION_PLAN.md](docs/STAGE1_IMPLEMENTATION_PLAN.md) | Current stage plan |
 | [docs/KNOWN_ISSUES.md](docs/KNOWN_ISSUES.md) | Known problems and deferred work |
 
+## Controls (Stage 1)
+
+| Action | Touch | Mouse / keyboard |
+|---|---|---|
+| Choose a Warden | Tap a card | Click a card |
+| Deploy | Tap a highlighted tile, or drag a card onto a tile | Same |
+| Inspect a Warden | Tap it | Click it |
+| Cancel selection | Tap empty ground | Esc or right-click |
+| Debug (debug builds only) | | F1 cell labels, F2 +Energy, F3 clear board, F12 screenshot |
+
+## Screenshots
+
+`tools/screenshot.sh` renders the battle at six reference resolutions into `build/screenshots/`. You need `xvfb-run` on Linux to use it.
+
 ## Status
 
-Stage 0 (project skeleton). See the roadmap for what comes next.
+Stage 1 (playable battlefield): a 3D battlefield, 5x3 deployment grid and Warden placement, with HUD and Energy. Combat arrives in Stage 2.

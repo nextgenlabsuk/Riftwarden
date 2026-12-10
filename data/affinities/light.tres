@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="AffinityDefinition" format=3]
+
+[ext_resource type="Script" path="res://src/data_types/affinity_definition.gd" id="1_cwkvp"]
+
+[resource]
+script = ExtResource("1_cwkvp")
+id = &"light"
+display_name = "Light"
+color = Color(0.9490196, 0.76862746, 0.41960785, 1)
+description = "Protection, healing and support."

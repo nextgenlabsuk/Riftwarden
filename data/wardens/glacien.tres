@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="WardenDefinition" format=3]
+
+[ext_resource type="Resource" path="res://data/affinities/frost.tres" id="1_5hmar"]
+[ext_resource type="Script" path="res://src/data_types/warden_definition.gd" id="2_m1abm"]
+[ext_resource type="Script" path="res://src/data_types/warden_stats.gd" id="3_3vh5o"]
+[ext_resource type="PackedScene" path="res://assets/placeholder/wardens/ph_glacien.tscn" id="4_1u4qv"]
+
+[sub_resource type="Resource" id="Resource_317yk"]
+script = ExtResource("3_3vh5o")
+damage = 10.0
+attacks_per_second = 1.0
+attack_range = 9.0
+crit_chance = 0.0
+crit_multiplier = 1.5
+
+[resource]
+script = ExtResource("2_m1abm")
+id = &"glacien"
+display_name = "Glacien"
+role = "Frost control specialist"
+affinity = ExtResource("1_5hmar")
+summon_cost = 90
+stats = SubResource("Resource_317yk")
+ability_name = "Frozen Ground"
+ability_description = "Freezes an area of the route, heavily slowing everything that crosses it."
+view_scene = ExtResource("4_1u4qv")

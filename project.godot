@@ -8,7 +8,7 @@ config_version=5
 config/name="Riftwarden"
 config/description="Original 3D fantasy sci-fi tower defence and tactical strategy game."
 config/version="0.1.0"
-run/main_scene="res://scenes/boot.tscn"
+run/main_scene="res://scenes/battle.tscn"
 config/features=PackedStringArray("4.7", "Mobile")
 config/icon="res://icon.svg"
 

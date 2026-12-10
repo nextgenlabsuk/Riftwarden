@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="BattleConfig" format=3]
+
+[ext_resource type="Script" path="res://src/data_types/battle_config.gd" id="1_1in1f"]
+
+[resource]
+script = ExtResource("1_1in1f")
+starting_energy = 300
+energy_cap = 999
+rift_core_max_health = 20
+debug_energy_grant = 100

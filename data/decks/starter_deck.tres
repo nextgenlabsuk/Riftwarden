@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="DeckDefinition" format=3]
+
+[ext_resource type="Script" path="res://src/data_types/deck_definition.gd" id="1_fa54r"]
+[ext_resource type="Script" path="res://src/data_types/warden_definition.gd" id="2_l1k4g"]
+[ext_resource type="Resource" path="res://data/wardens/pyra.tres" id="3_0xejx"]
+[ext_resource type="Resource" path="res://data/wardens/glacien.tres" id="4_332bh"]
+[ext_resource type="Resource" path="res://data/wardens/volt.tres" id="5_i2hlg"]
+[ext_resource type="Resource" path="res://data/wardens/thorn.tres" id="6_c1s5y"]
+[ext_resource type="Resource" path="res://data/wardens/solara.tres" id="7_pwffb"]
+
+[resource]
+script = ExtResource("1_fa54r")
+wardens = Array[ExtResource("2_l1k4g")]([ExtResource("3_0xejx"), ExtResource("4_332bh"), ExtResource("5_i2hlg"), ExtResource("6_c1s5y"), ExtResource("7_pwffb")])
