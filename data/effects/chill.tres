@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="StatusEffectDefinition" format=3]
+
+[ext_resource type="Script" path="res://src/data_types/status_effect_definition.gd" id="1_7tba0"]
+
+[resource]
+script = ExtResource("1_7tba0")
+id = &"chill"
+display_name = "Chill"
+kind = 1
+duration = 2.0
+magnitude = 0.3
+freeze_threshold = 5
+freeze_duration = 1.5

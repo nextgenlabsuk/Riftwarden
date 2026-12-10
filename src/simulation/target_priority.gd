@@ -7,6 +7,7 @@ enum Mode {
 	CLOSEST,    ## Closest to the Warden.
 	STRONGEST,  ## Highest current health.
 	WEAKEST,    ## Lowest current health.
+	DENSEST,    ## The enemy with the most other enemies close around it.
 }
 
 
@@ -20,4 +21,6 @@ static func describe(mode: Mode) -> String:
 			return "Strongest"
 		Mode.WEAKEST:
 			return "Weakest"
+		Mode.DENSEST:
+			return "Densest group"
 	return "?"

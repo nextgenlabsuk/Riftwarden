@@ -14,6 +14,9 @@ enum Code {
 	UNKNOWN_WARDEN,
 	NOT_IN_DECK,
 	UNKNOWN_UNIT,
+	ABILITY_NOT_READY,
+	NO_TARGET_IN_RANGE,
+	BATTLE_OVER,
 }
 
 
@@ -38,4 +41,10 @@ static func describe(code: int) -> String:
 			return "That Warden is not in your deck."
 		Code.UNKNOWN_UNIT:
 			return "That Warden is no longer on the field."
+		Code.ABILITY_NOT_READY:
+			return "The ability is still charging."
+		Code.NO_TARGET_IN_RANGE:
+			return "No enemies in range yet."
+		Code.BATTLE_OVER:
+			return "The battle is over."
 	return "Action not possible."

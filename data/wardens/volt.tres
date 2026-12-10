@@ -1,9 +1,27 @@
 [gd_resource type="Resource" script_class="WardenDefinition" format=3]
 
 [ext_resource type="Resource" path="res://data/affinities/storm.tres" id="1_3jgcq"]
+[ext_resource type="Script" path="res://src/data_types/ability_definition.gd" id="1_xegkc"]
 [ext_resource type="Script" path="res://src/data_types/warden_definition.gd" id="2_4erw3"]
+[ext_resource type="Script" path="res://src/data_types/attack_profile.gd" id="3_1wo0w"]
 [ext_resource type="Script" path="res://src/data_types/warden_stats.gd" id="3_xegkc"]
 [ext_resource type="PackedScene" path="res://assets/placeholder/wardens/ph_volt.tscn" id="4_1wo0w"]
+
+[sub_resource type="Resource" id="Resource_vnail"]
+script = ExtResource("1_xegkc")
+kind = 2
+charge_attacks = 16
+radius = 3.5
+duration = 5.0
+damage = 20.0
+interval = 0.4
+
+[sub_resource type="Resource" id="Resource_uv0pi"]
+script = ExtResource("3_1wo0w")
+kind = 2
+chain_jumps = 3
+chain_range = 3.5
+chain_falloff = 0.25
 
 [sub_resource type="Resource" id="Resource_hm8mi"]
 script = ExtResource("3_xegkc")
@@ -17,11 +35,13 @@ crit_multiplier = 2.0
 script = ExtResource("2_4erw3")
 id = &"volt"
 display_name = "Volt"
-role = "Electrical damage specialist"
+role = "Chain lightning with big critical hits"
 affinity = ExtResource("1_3jgcq")
 summon_cost = 110
 stats = SubResource("Resource_hm8mi")
 target_priority = 1
+attack = SubResource("Resource_uv0pi")
 ability_name = "Thunderstorm"
-ability_description = "Calls lightning strikes across an area for several seconds."
+ability_description = "A storm over the densest group in range strikes a random enemy inside every 0.4 s for 5 s. Strikes can crit."
+ability = SubResource("Resource_vnail")
 view_scene = ExtResource("4_1wo0w")

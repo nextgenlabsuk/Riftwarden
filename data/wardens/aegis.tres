@@ -1,15 +1,37 @@
 [gd_resource type="Resource" script_class="WardenDefinition" format=3]
 
 [ext_resource type="Resource" path="res://data/affinities/light.tres" id="1_5prxa"]
+[ext_resource type="Script" path="res://src/data_types/ability_definition.gd" id="1_7ghid"]
 [ext_resource type="Script" path="res://src/data_types/warden_definition.gd" id="2_ym3hx"]
+[ext_resource type="Script" path="res://src/data_types/attack_profile.gd" id="3_04c07"]
 [ext_resource type="Script" path="res://src/data_types/warden_stats.gd" id="3_rau03"]
 [ext_resource type="PackedScene" path="res://assets/placeholder/wardens/ph_aegis.tscn" id="4_7ghid"]
+[ext_resource type="Script" path="res://src/data_types/passive_definition.gd" id="4_mbwr8"]
+
+[sub_resource type="Resource" id="Resource_5donh"]
+script = ExtResource("1_7ghid")
+kind = 4
+radius = 6.0
+duration = 15.0
+magnitude = 6.0
+knockback = 4.0
+
+[sub_resource type="Resource" id="Resource_3onl1"]
+script = ExtResource("3_04c07")
+kind = 3
+
+[sub_resource type="Resource" id="Resource_4piar"]
+script = ExtResource("4_mbwr8")
+display_name = "Guard"
+description = "Shields the Rift Core for 3 points, regenerating 1 point every 5 s."
+magnitude = 3.0
+regen_per_second = 0.2
 
 [sub_resource type="Resource" id="Resource_04c07"]
 script = ExtResource("3_rau03")
 damage = 6.0
 attacks_per_second = 0.9
-attack_range = 5.0
+attack_range = 6.0
 crit_chance = 0.0
 crit_multiplier = 1.5
 
@@ -17,11 +39,14 @@ crit_multiplier = 1.5
 script = ExtResource("2_ym3hx")
 id = &"aegis"
 display_name = "Aegis"
-role = "Defensive specialist"
+role = "Shockwave defender that shields the Core"
 affinity = ExtResource("1_5prxa")
 summon_cost = 120
 stats = SubResource("Resource_04c07")
 target_priority = 0
+attack = SubResource("Resource_3onl1")
+passive = SubResource("Resource_4piar")
 ability_name = "Sanctuary Shield"
-ability_description = "Raises a great shield over the Rift Core and drives nearby enemies back."
+ability_description = "Adds a 6-point shield to the Rift Core for 15 s and hurls enemies near the Core 4 m back."
+ability = SubResource("Resource_5donh")
 view_scene = ExtResource("4_7ghid")

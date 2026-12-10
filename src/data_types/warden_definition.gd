@@ -11,8 +11,13 @@ extends Resource
 @export var stats: WardenStats
 ## Which enemy in range this Warden attacks.
 @export var target_priority: TargetPriority.Mode = TargetPriority.Mode.FIRST
+## How the basic attack is delivered, plus any on-hit status effect.
+@export var attack: AttackProfile
+## Optional always-on trait (Guard, Radiance).
+@export var passive: PassiveDefinition
 @export var ability_name: String
 @export_multiline var ability_description: String
+@export var ability: AbilityDefinition
 ## Presentation scene placed on the battlefield. Presentation only: it must
 ## not contain gameplay rules.
 @export var view_scene: PackedScene
@@ -35,4 +40,12 @@ func validate() -> PackedStringArray:
 		problems.append("%s: missing view scene" % id)
 	if ability_name.is_empty():
 		problems.append("%s: missing ability name" % id)
+	if attack == null:
+		problems.append("%s: missing attack profile" % id)
+	else:
+		problems.append_array(attack.validate(id))
+	if ability == null:
+		problems.append("%s: missing ability" % id)
+	else:
+		problems.append_array(ability.validate(id))
 	return problems
