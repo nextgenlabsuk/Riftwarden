@@ -2,6 +2,10 @@
 
 An original 3D fantasy science-fiction tower defence and tactical strategy game for Android and iOS, built with **Godot 4.7.2** and typed GDScript.
 
+## Play in a browser
+
+Every push to `main` builds the game for the web and publishes it to GitHub Pages: **https://nextgenlabsuk.github.io/Riftwarden/**. Browsers use Godot's Compatibility renderer, so the web version looks simpler than the mobile build.
+
 ## Getting started
 
 1. Install [Godot 4.7.2-stable](https://godotengine.org/download/archive/4.7.2-stable/) (standard build, not .NET).

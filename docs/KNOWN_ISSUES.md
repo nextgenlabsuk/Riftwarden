@@ -16,4 +16,5 @@ Track anything incomplete, broken or deliberately deferred. Remove entries when 
 | KI-011 | Flow | When the Core falls or the waves are cleared, the battle stops and the left panel says so. Result screens, rewards and restart come in Stage 6. | 6 |
 | KI-012 | Tests | Godot's Button ignores input pushed into a headless SubViewport, so the Begin button test emits its signal directly. Taps on cards and tiles are simulated as real input. | — |
 | KI-013 | Balance | Enemy health and wave sizes are provisional. A naive scripted player just survives. Retune after Stage 3. | 3 |
+| KI-014 | Web | The web build uses the Compatibility renderer and a single-threaded export (so GitHub Pages needs no special headers). The download is about 40 MB, mostly the engine. It is a preview channel, not a target platform. | — |
 
