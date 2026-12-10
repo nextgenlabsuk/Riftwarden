@@ -27,7 +27,7 @@ func test_place_deducts_cost_exactly_once() -> void:
 func test_every_cell_accepts_a_warden() -> void:
 	var config := Fixtures.config(9999)
 	config.energy_cap = 9999
-	var state := BattleState.new(config, Fixtures.deck())
+	var state := BattleState.new(config, Fixtures.deck(), Fixtures.layout())
 	for cell in GridModel.all_cells():
 		assert_eq(state.try_place(&"thorn", cell), ActionResult.Code.OK, "cell %s" % cell)
 	assert_eq(state.unit_count(), 15)

@@ -8,3 +8,7 @@ starting_energy = 300
 energy_cap = 999
 rift_core_max_health = 20
 debug_energy_grant = 100
+energy_regen_per_second = 5.0
+tick_rate = 30
+projectile_speed = 20.0
+random_seed = 0

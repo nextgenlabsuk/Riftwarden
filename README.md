@@ -30,7 +30,7 @@ The script imports the project, runs every `tests/**/test_*.gd`, and fails if an
 | [docs/STAGE1_IMPLEMENTATION_PLAN.md](docs/STAGE1_IMPLEMENTATION_PLAN.md) | Current stage plan |
 | [docs/KNOWN_ISSUES.md](docs/KNOWN_ISSUES.md) | Known problems and deferred work |
 
-## Controls (Stage 1)
+## Controls
 
 | Action | Touch | Mouse / keyboard |
 |---|---|---|
@@ -38,6 +38,7 @@ The script imports the project, runs every `tests/**/test_*.gd`, and fails if an
 | Deploy | Tap a highlighted tile, or drag a card onto a tile | Same |
 | Inspect a Warden | Tap it | Click it |
 | Cancel selection | Tap empty ground | Esc or right-click |
+| Start the next wave early | Tap "Begin wave now" | Same |
 | Debug (debug builds only) | | F1 cell labels, F2 +Energy, F3 clear board, F12 screenshot |
 
 ## Screenshots
@@ -46,4 +47,4 @@ The script imports the project, runs every `tests/**/test_*.gd`, and fails if an
 
 ## Status
 
-Stage 1 (playable battlefield): a 3D battlefield, 5x3 deployment grid and Warden placement, with HUD and Energy. Combat arrives in Stage 2.
+Stage 2 (combat engine): enemies come through the Rifts in waves and follow the routes. Wardens target and shoot them automatically, kills grant Energy, and any enemy that gets through damages the Rift Core. Unique Warden abilities arrive in Stage 3.

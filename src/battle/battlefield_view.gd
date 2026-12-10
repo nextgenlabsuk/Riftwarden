@@ -17,6 +17,7 @@ const CORE_COLOR: Color = Color(0.35, 0.9, 0.95)
 const ROCK_COLOR: Color = Color(0.3, 0.3, 0.33)
 
 var layout: BattlefieldLayout
+var core_light: OmniLight3D
 
 
 func build(p_layout: BattlefieldLayout, geometry: GridGeometry) -> void:
@@ -142,11 +143,13 @@ func _build_core() -> void:
 	ring_instance.rotation_degrees = Vector3(20, 0, 0)
 
 	var light := OmniLight3D.new()
+	light.name = "CoreLight"
 	light.light_color = CORE_COLOR
 	light.light_energy = 2.0
 	light.omni_range = 7.0
 	light.position = Vector3(0, 1.8, 0)
 	core.add_child(light)
+	core_light = light
 
 
 ## Rocks and pillars placed outside the gameplay bounds so they never hide

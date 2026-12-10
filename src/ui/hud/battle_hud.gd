@@ -9,6 +9,7 @@ extends CanvasLayer
 
 signal card_pressed(warden_id: StringName)
 signal battlefield_rect_changed(rect: Rect2)
+signal begin_wave_requested()
 
 const SIDE_PANEL_WIDTH_LEFT: float = 290.0
 const SIDE_PANEL_WIDTH_RIGHT: float = 350.0
@@ -28,13 +29,20 @@ var _bottom_bar: HBoxContainer
 var _state: BattleState
 var _flow: PlacementFlow
 var _free_rect: Rect2
+var _waves: WaveRunner
 
 
-func setup(state: BattleState, flow: PlacementFlow, layout: BattlefieldLayout) -> void:
+func setup(state: BattleState, flow: PlacementFlow, layout: BattlefieldLayout, waves: WaveRunner) -> void:
 	_state = state
 	_flow = flow
+	_waves = waves
 	_build(layout)
 	_state.economy.energy_changed.connect(_on_energy_changed)
+	_state.core_damaged.connect(func(health: int, _amount: int) -> void:
+		status_panel.set_core_health(health, _state.config.rift_core_max_health))
+	_state.phase_changed.connect(_on_phase_changed)
+	status_panel.begin_pressed.connect(func() -> void: begin_wave_requested.emit())
+	refresh_waves()
 	_flow.selection_changed.connect(refresh_selection)
 	energy_meter.set_energy(_state.economy.current, _state.economy.cap, false)
 	status_panel.set_core_health(_state.rift_core_health, _state.config.rift_core_max_health)
@@ -45,6 +53,14 @@ func setup(state: BattleState, flow: PlacementFlow, layout: BattlefieldLayout) -
 ## The screen rectangle (viewport coordinates) not covered by HUD panels.
 func get_free_rect() -> Rect2:
 	return _free_rect
+
+
+## Updates the wave counter and countdown (called every frame).
+func refresh_waves() -> void:
+	var countdown := -1.0
+	if not _state.is_over() and (_waves.phase == WaveRunner.Phase.PREPARING or _waves.phase == WaveRunner.Phase.BETWEEN):
+		countdown = maxf(_waves.countdown, 0.0)
+	status_panel.set_waves(_waves.wave_number, _waves.wave_count(), countdown, _waves.phase == WaveRunner.Phase.PREPARING)
 
 
 func show_toast(text: String) -> void:
@@ -162,6 +178,15 @@ func _safe_area_margins() -> Rect2:
 		maxf(safe.position.y, 0.0) * scale.y,
 		maxf(window_size.x - safe.end.x, 0.0) * scale.x,
 		maxf(window_size.y - safe.end.y, 0.0) * scale.y)
+
+
+func _on_phase_changed(phase: BattleState.Phase) -> void:
+	match phase:
+		BattleState.Phase.CORE_DESTROYED:
+			status_panel.set_outcome("The Rift Core has fallen. (Results and restart arrive in Stage 6.)", UiTheme.DANGER)
+		BattleState.Phase.WAVES_CLEARED:
+			status_panel.set_outcome("All waves repelled! (Results and rewards arrive in Stage 6.)", UiTheme.GOLD)
+	refresh_waves()
 
 
 func _on_energy_changed(current: int, _delta: int) -> void:

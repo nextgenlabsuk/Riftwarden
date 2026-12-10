@@ -21,6 +21,7 @@ role = "Defensive specialist"
 affinity = ExtResource("1_5prxa")
 summon_cost = 120
 stats = SubResource("Resource_04c07")
+target_priority = 0
 ability_name = "Sanctuary Shield"
 ability_description = "Raises a great shield over the Rift Core and drives nearby enemies back."
 view_scene = ExtResource("4_7ghid")

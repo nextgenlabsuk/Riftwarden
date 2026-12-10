@@ -21,6 +21,7 @@ role = "Support specialist"
 affinity = ExtResource("1_bw3vv")
 summon_cost = 100
 stats = SubResource("Resource_v0yxg")
+target_priority = 0
 ability_name = "Radiant Restoration"
 ability_description = "Restores the Rift Core and frees every Warden from disabling effects."
 view_scene = ExtResource("4_1yebm")

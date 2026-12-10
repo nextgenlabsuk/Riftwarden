@@ -15,4 +15,7 @@ for entry in "${RESOLUTIONS[@]}"; do
   xvfb-run -a -s "-screen 0 ${w}x${h}x24" "$GODOT" --path . --rendering-method gl_compatibility \
     --rendering-driver opengl3 --audio-driver Dummy --resolution "$res" --position 0,0 \
     -s res://tests/visual/capture_battle.gd -- "--out=res://$OUT/$name.png" 2>&1 | grep -E "Saved|ERROR|SCRIPT" || true
+  xvfb-run -a -s "-screen 0 ${w}x${h}x24" "$GODOT" --path . --rendering-method gl_compatibility \
+    --rendering-driver opengl3 --audio-driver Dummy --resolution "$res" --position 0,0 \
+    -s res://tests/visual/capture_battle.gd -- "--out=res://$OUT/${name}_combat.png" --combat 2>&1 | grep -E "Saved|ERROR|SCRIPT" || true
 done

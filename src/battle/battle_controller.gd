@@ -6,8 +6,10 @@ extends Node3D
 @export var config: BattleConfig
 @export var deck: DeckDefinition
 @export var layout: BattlefieldLayout
+@export var wave_set: WaveSet
 
 var state: BattleState
+var simulation: BattleSimulation
 var flow: PlacementFlow
 var geometry: GridGeometry
 
@@ -16,27 +18,32 @@ var geometry: GridGeometry
 @onready var warden_layer: Node3D = $WardenLayer
 @onready var camera_rig: CameraRig = $CameraRig
 @onready var hud: BattleHud = $BattleHud
+@onready var combat_presenter: CombatPresenter = $CombatPresenter
 
 var _views: Dictionary = {}  # unit_id -> WardenView
 var _hover_cell: Vector2i = GridModel.NO_CELL
 
 
 func _ready() -> void:
-	assert(config != null and deck != null and layout != null, "BattleController needs config, deck and layout")
-	state = BattleState.new(config, deck)
+	assert(config != null and deck != null and layout != null and wave_set != null,
+		"BattleController needs config, deck, layout and wave set")
+	state = BattleState.new(config, deck, layout)
+	simulation = BattleSimulation.new(state, wave_set)
 	flow = PlacementFlow.new(state)
-	geometry = GridGeometry.new(layout)
+	geometry = state.geometry
 
 	battlefield_view.build(layout, geometry)
 	grid_view.build(geometry)
 	camera_rig.bounds = layout.gameplay_bounds
+	combat_presenter.setup(state, battlefield_view.core_light)
 
 	state.warden_placed.connect(_on_warden_placed)
 	state.warden_removed.connect(_on_warden_removed)
 	state.economy.energy_changed.connect(func(_c: int, _d: int) -> void: _refresh_tiles())
 	flow.selection_changed.connect(_on_selection_changed)
 
-	hud.setup(state, flow, layout)
+	hud.setup(state, flow, layout, simulation.waves)
+	hud.begin_wave_requested.connect(simulation.waves.begin_now)
 	hud.card_pressed.connect(select_card)
 	hud.battlefield_rect_changed.connect(func(_rect: Rect2) -> void: refit_camera())
 	hud.input_surface.tapped.connect(tap_screen)
@@ -44,6 +51,15 @@ func _ready() -> void:
 	hud.input_surface.hover_ended.connect(func() -> void: _set_hover(GridModel.NO_CELL))
 	hud.input_surface.card_dropped.connect(drop_card_at_screen)
 	_refresh_tiles()
+
+
+func _process(delta: float) -> void:
+	var ticks_before := simulation.ticks
+	var alpha := simulation.advance(delta)
+	if simulation.ticks != ticks_before:
+		combat_presenter.sync_tick()
+	combat_presenter.interpolate(alpha)
+	hud.refresh_waves()
 
 
 func _unhandled_input(event: InputEvent) -> void:
