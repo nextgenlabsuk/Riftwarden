@@ -21,6 +21,7 @@ role = "Electrical damage specialist"
 affinity = ExtResource("1_3jgcq")
 summon_cost = 110
 stats = SubResource("Resource_hm8mi")
+target_priority = 1
 ability_name = "Thunderstorm"
 ability_description = "Calls lightning strikes across an area for several seconds."
 view_scene = ExtResource("4_1wo0w")

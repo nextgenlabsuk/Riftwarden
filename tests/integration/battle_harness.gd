@@ -30,16 +30,24 @@ func settle(test: TestCase) -> void:
 	await test.wait_frames(1)
 
 
+## Simulates a pointer moving to a point and tapping it.
 func click(position: Vector2) -> void:
+	var motion := InputEventMouseMotion.new()
+	motion.position = position
+	motion.global_position = position
+	viewport.notification(Node.NOTIFICATION_VP_MOUSE_ENTER)
+	viewport.push_input(motion, true)
 	var press := InputEventMouseButton.new()
 	press.button_index = MOUSE_BUTTON_LEFT
 	press.pressed = true
+	press.button_mask = MOUSE_BUTTON_MASK_LEFT
 	press.position = position
 	press.global_position = position
-	viewport.push_input(press)
+	viewport.push_input(press, true)
 	var release := press.duplicate() as InputEventMouseButton
 	release.pressed = false
-	viewport.push_input(release)
+	release.button_mask = 0
+	viewport.push_input(release, true)
 
 
 func dispose() -> void:

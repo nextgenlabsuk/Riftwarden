@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="EnemyDefinition" format=3]
+
+[ext_resource type="Script" path="res://src/data_types/enemy_definition.gd" id="1_enemy"]
+[ext_resource type="PackedScene" path="res://assets/placeholder/enemies/ph_hollowling.tscn" id="2_view"]
+
+[resource]
+script = ExtResource("1_enemy")
+id = &"hollowling"
+display_name = "Hollowling"
+max_health = 40.0
+speed = 2.2
+armour = 0.0
+energy_reward = 4
+core_damage = 1
+view_scene = ExtResource("2_view")

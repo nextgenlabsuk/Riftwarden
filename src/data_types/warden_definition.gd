@@ -9,6 +9,8 @@ extends Resource
 @export var affinity: AffinityDefinition
 @export_range(0, 999) var summon_cost: int = 0
 @export var stats: WardenStats
+## Which enemy in range this Warden attacks.
+@export var target_priority: TargetPriority.Mode = TargetPriority.Mode.FIRST
 @export var ability_name: String
 @export_multiline var ability_description: String
 ## Presentation scene placed on the battlefield. Presentation only: it must

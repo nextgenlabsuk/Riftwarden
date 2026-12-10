@@ -21,6 +21,7 @@ role = "Frost control specialist"
 affinity = ExtResource("1_5hmar")
 summon_cost = 90
 stats = SubResource("Resource_317yk")
+target_priority = 0
 ability_name = "Frozen Ground"
 ability_description = "Freezes an area of the route, heavily slowing everything that crosses it."
 view_scene = ExtResource("4_1u4qv")

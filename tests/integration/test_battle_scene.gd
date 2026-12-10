@@ -66,6 +66,7 @@ func test_placed_view_stands_on_its_tile_and_is_selected() -> void:
 
 func test_energy_display_and_card_affordability_follow_spending() -> void:
 	var battle := harness.battle
+	battle.set_process(false)  # pause the battle so regeneration does not interfere
 	battle.state.economy.try_spend(battle.state.economy.current - 85)
 	await get_tree().create_timer(EnergyMeter.ANIMATION_SECONDS + 0.1).timeout
 	assert_eq(battle.hud.energy_meter.get_displayed_text(), "85")

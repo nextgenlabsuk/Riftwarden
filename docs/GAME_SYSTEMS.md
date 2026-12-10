@@ -71,6 +71,9 @@ Each Warden differs in **attack behaviour**, **targeting**, **status effect** an
 
 ## 5. Enemies (Stage 5)
 
+Stage 2 values (provisional): Hollowling 40 health, 2.2 m/s, 4 Energy, 1 Core damage. Brute 220 health, 1.1 m/s, 4 armour, 12 Energy, 3 Core damage. The Shattered Crossing wave set has 3 waves and 49 enemies, with 15 s of preparation and 6 s between waves.
+
+
 | Enemy | Role |
 |---|---|
 | Hollowling | Basic, fast, weak; comes in swarms |

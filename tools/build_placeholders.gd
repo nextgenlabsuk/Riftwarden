@@ -6,6 +6,7 @@ extends SceneTree
 ## distinct silhouette. Edit the PARTS tables below and re-run to change them.
 
 const OUT_DIR: String = "res://assets/placeholder/wardens/"
+const ENEMY_OUT_DIR: String = "res://assets/placeholder/enemies/"
 const CHECKER_PATH: String = "res://assets/placeholder/textures/ph_checker.png"
 
 # Part: [mesh, params, position, rotation_degrees, colour, emission]
@@ -87,10 +88,50 @@ const PARTS: Dictionary = {
 }
 
 
+# Enemies face -Z (their direction of travel). The Hollow are dark and
+# desaturated with glowing Rift cracks so they never compete with Wardens.
+const ENEMY_PARTS: Dictionary = {
+	"hollowling": {
+		"bar_height": 1.4,
+		"scale": 1.3,
+		"parts": [
+			["sphere", [0.36], Vector3(0, 0.45, 0.05), Vector3.ZERO, Color(0.32, 0.30, 0.40), 0.0],
+			["sphere", [0.18], Vector3(0, 0.55, -0.34), Vector3.ZERO, Color(0.36, 0.33, 0.44), 0.0],
+			["sphere", [0.05], Vector3(-0.07, 0.6, -0.5), Vector3.ZERO, Color(0.4, 1.0, 0.9), 4.0],
+			["sphere", [0.05], Vector3(0.07, 0.6, -0.5), Vector3.ZERO, Color(0.4, 1.0, 0.9), 4.0],
+			["cyl", [0.0, 0.08, 0.35], Vector3(0, 0.82, 0.05), Vector3(15, 0, 0), Color(0.28, 0.26, 0.35), 0.0],
+			["cyl", [0.0, 0.07, 0.3], Vector3(-0.18, 0.75, 0.15), Vector3(25, 0, 25), Color(0.28, 0.26, 0.35), 0.0],
+			["cyl", [0.0, 0.07, 0.3], Vector3(0.18, 0.75, 0.15), Vector3(25, 0, -25), Color(0.28, 0.26, 0.35), 0.0],
+			["box", [0.06, 0.4, 0.04], Vector3(0.12, 0.45, -0.31), Vector3(0, 0, 20), Color(0.3, 0.95, 0.85), 3.0],
+			["cyl", [0.05, 0.03, 0.4], Vector3(-0.2, 0.18, -0.1), Vector3(0, 0, 10), Color(0.30, 0.28, 0.37), 0.0],
+			["cyl", [0.05, 0.03, 0.4], Vector3(0.2, 0.18, -0.1), Vector3(0, 0, -10), Color(0.30, 0.28, 0.37), 0.0],
+		],
+	},
+	"brute": {
+		"bar_height": 2.3,
+		"scale": 1.1,
+		"parts": [
+			["box", [0.32, 0.6, 0.36], Vector3(-0.28, 0.3, 0), Vector3.ZERO, Color(0.31, 0.29, 0.38), 0.0],
+			["box", [0.32, 0.6, 0.36], Vector3(0.28, 0.3, 0), Vector3.ZERO, Color(0.31, 0.29, 0.38), 0.0],
+			["box", [1.1, 0.9, 0.8], Vector3(0, 1.05, 0), Vector3(-10, 0, 0), Color(0.36, 0.33, 0.43), 0.0],
+			["box", [0.36, 0.3, 0.34], Vector3(0, 1.6, -0.25), Vector3.ZERO, Color(0.22, 0.21, 0.26), 0.0],
+			["box", [0.26, 0.85, 0.3], Vector3(-0.72, 0.8, -0.1), Vector3(-15, 0, 8), Color(0.33, 0.31, 0.40), 0.0],
+			["box", [0.26, 0.85, 0.3], Vector3(0.72, 0.8, -0.1), Vector3(-15, 0, -8), Color(0.33, 0.31, 0.40), 0.0],
+			["box", [0.5, 0.06, 0.05], Vector3(0, 1.1, -0.42), Vector3(0, 0, 25), Color(0.3, 0.95, 0.85), 3.0],
+			["box", [0.3, 0.06, 0.05], Vector3(0.1, 0.85, -0.42), Vector3(0, 0, -30), Color(0.3, 0.95, 0.85), 3.0],
+			["box", [0.2, 0.05, 0.04], Vector3(0, 1.62, -0.43), Vector3.ZERO, Color(0.4, 1.0, 0.9), 4.0],
+			["prism", [0.3, 0.4, 0.3], Vector3(0, 1.62, 0.25), Vector3(-30, 0, 0), Color(0.28, 0.26, 0.35), 0.0],
+		],
+	},
+}
+
+
 func _initialize() -> void:
 	_build_checker()
 	for warden_id: String in PARTS:
 		_build_warden(warden_id, PARTS[warden_id])
+	for enemy_id: String in ENEMY_PARTS:
+		_build_enemy(enemy_id, ENEMY_PARTS[enemy_id])
 	print("Placeholder assets rebuilt.")
 	quit(0)
 
@@ -143,6 +184,40 @@ func _build_warden(warden_id: String, spec: Dictionary) -> void:
 		push_error("Failed to pack %s" % warden_id)
 	else:
 		ResourceSaver.save(packed, OUT_DIR + "ph_%s.tscn" % warden_id)
+	root.free()
+
+
+func _build_enemy(enemy_id: String, spec: Dictionary) -> void:
+	var root := Node3D.new()
+	root.name = "Ph%sView" % enemy_id.capitalize()
+	root.set_script(load("res://src/battle/enemy_view.gd"))
+	root.set("health_bar_height", spec["bar_height"])
+	var model := Node3D.new()
+	model.name = "Model"
+	root.add_child(model)
+	model.owner = root
+	# Parts live under "Shape" so the view can animate Model's scale freely.
+	var shape := Node3D.new()
+	shape.name = "Shape"
+	shape.scale = Vector3.ONE * float(spec.get("scale", 1.0))
+	model.add_child(shape)
+	shape.owner = root
+	var index := 0
+	for part: Array in spec["parts"]:
+		var mesh_instance := MeshInstance3D.new()
+		mesh_instance.name = "Part%d" % index
+		mesh_instance.mesh = _make_mesh(part[0], part[1])
+		mesh_instance.position = part[2]
+		mesh_instance.rotation_degrees = part[3]
+		mesh_instance.material_override = PlaceholderMaterials.make(part[4], part[5])
+		shape.add_child(mesh_instance)
+		mesh_instance.owner = root
+		index += 1
+	var packed := PackedScene.new()
+	if packed.pack(root) != OK:
+		push_error("Failed to pack %s" % enemy_id)
+	else:
+		ResourceSaver.save(packed, ENEMY_OUT_DIR + "ph_%s.tscn" % enemy_id)
 	root.free()
 
 

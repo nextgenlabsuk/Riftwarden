@@ -21,6 +21,7 @@ role = "Nature damage specialist"
 affinity = ExtResource("1_trhv3")
 summon_cost = 80
 stats = SubResource("Resource_w1scn")
+target_priority = 2
 ability_name = "Rooted Dominion"
 ability_description = "Roots every enemy in an area in place."
 view_scene = ExtResource("4_udmgq")

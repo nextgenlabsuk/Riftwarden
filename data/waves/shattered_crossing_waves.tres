@@ -1,0 +1,65 @@
+[gd_resource type="Resource" script_class="WaveSet" format=3]
+
+[ext_resource type="Script" path="res://src/data_types/wave_set.gd" id="1_set"]
+[ext_resource type="Script" path="res://src/data_types/wave_definition.gd" id="2_wave"]
+[ext_resource type="Script" path="res://src/data_types/spawn_group.gd" id="3_group"]
+[ext_resource type="Resource" path="res://data/enemies/hollowling.tres" id="4_hollowling"]
+[ext_resource type="Resource" path="res://data/enemies/brute.tres" id="5_brute"]
+
+[sub_resource type="Resource" id="G1a"]
+script = ExtResource("3_group")
+enemy = ExtResource("4_hollowling")
+count = 8
+interval = 1.2
+delay = 0.0
+route = -1
+
+[sub_resource type="Resource" id="W1"]
+script = ExtResource("2_wave")
+groups = Array[ExtResource("3_group")]([SubResource("G1a")])
+
+[sub_resource type="Resource" id="G2a"]
+script = ExtResource("3_group")
+enemy = ExtResource("4_hollowling")
+count = 14
+interval = 0.9
+delay = 0.0
+route = -1
+
+[sub_resource type="Resource" id="G2b"]
+script = ExtResource("3_group")
+enemy = ExtResource("5_brute")
+count = 2
+interval = 4.0
+delay = 6.0
+route = -1
+
+[sub_resource type="Resource" id="W2"]
+script = ExtResource("2_wave")
+groups = Array[ExtResource("3_group")]([SubResource("G2a"), SubResource("G2b")])
+
+[sub_resource type="Resource" id="G3a"]
+script = ExtResource("3_group")
+enemy = ExtResource("4_hollowling")
+count = 20
+interval = 0.7
+delay = 0.0
+route = -1
+
+[sub_resource type="Resource" id="G3b"]
+script = ExtResource("3_group")
+enemy = ExtResource("5_brute")
+count = 5
+interval = 3.0
+delay = 3.0
+route = -1
+
+[sub_resource type="Resource" id="W3"]
+script = ExtResource("2_wave")
+groups = Array[ExtResource("3_group")]([SubResource("G3a"), SubResource("G3b")])
+
+[resource]
+script = ExtResource("1_set")
+waves = Array[ExtResource("2_wave")]([SubResource("W1"), SubResource("W2"), SubResource("W3")])
+preparation_time = 15.0
+time_between_waves = 6.0
