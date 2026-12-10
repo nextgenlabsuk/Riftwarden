@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="BattlefieldLayout" format=3]
+
+[ext_resource type="Script" path="res://src/data_types/battlefield_layout.gd" id="1_yealj"]
+
+[resource]
+script = ExtResource("1_yealj")
+display_name = "Shattered Crossing"
+objective = "Prepare the defence: deploy Wardens on the grid."
+grid_center = Vector3(0, 0.3, 0)
+tile_size = 2.4
+tile_gap = 0.25
+routes = Array[PackedVector3Array]([PackedVector3Array(11.2, 0, -6.8, 9, 0, -5.8, -7.8, 0, -5.8, -9.4, 0, -3.9, -10, 0, -1.5), PackedVector3Array(11.2, 0, 6.8, 9, 0, 5.8, -7.8, 0, 5.8, -9.4, 0, 3.9, -10, 0, 1.5)])
+route_width = 2.2
+rift_core_position = Vector3(-11.1, 0, 0)
+gameplay_bounds = AABB(-12.9, 0, -8.1, 25.6, 3, 15.9)

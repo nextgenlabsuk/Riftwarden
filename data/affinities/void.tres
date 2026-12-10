@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="AffinityDefinition" format=3]
+
+[ext_resource type="Script" path="res://src/data_types/affinity_definition.gd" id="1_1ea4x"]
+
+[resource]
+script = ExtResource("1_1ea4x")
+id = &"void"
+display_name = "Void"
+color = Color(0.3529412, 0.30980393, 0.8117647, 1)
+description = "Reserved for future Wardens."

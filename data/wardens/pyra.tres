@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="WardenDefinition" format=3]
+
+[ext_resource type="Resource" path="res://data/affinities/flame.tres" id="1_mn1fk"]
+[ext_resource type="Script" path="res://src/data_types/warden_definition.gd" id="2_tc8n3"]
+[ext_resource type="Script" path="res://src/data_types/warden_stats.gd" id="3_gpa8n"]
+[ext_resource type="PackedScene" path="res://assets/placeholder/wardens/ph_pyra.tscn" id="4_jd35k"]
+
+[sub_resource type="Resource" id="Resource_papk0"]
+script = ExtResource("3_gpa8n")
+damage = 18.0
+attacks_per_second = 0.8
+attack_range = 7.0
+crit_chance = 0.05
+crit_multiplier = 1.5
+
+[resource]
+script = ExtResource("2_tc8n3")
+id = &"pyra"
+display_name = "Pyra"
+role = "Flame damage specialist"
+affinity = ExtResource("1_mn1fk")
+summon_cost = 100
+stats = SubResource("Resource_papk0")
+ability_name = "Inferno Wave"
+ability_description = "Sends a cone of fire along the nearest route, setting the Hollow ablaze."
+view_scene = ExtResource("4_jd35k")

@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="AffinityDefinition" format=3]
+
+[ext_resource type="Script" path="res://src/data_types/affinity_definition.gd" id="1_kq458"]
+
+[resource]
+script = ExtResource("1_kq458")
+id = &"flame"
+display_name = "Flame"
+color = Color(1, 0.47843137, 0.18039216, 1)
+description = "Burning, area damage and damage over time."

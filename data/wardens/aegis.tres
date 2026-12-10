@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="WardenDefinition" format=3]
+
+[ext_resource type="Resource" path="res://data/affinities/light.tres" id="1_5prxa"]
+[ext_resource type="Script" path="res://src/data_types/warden_definition.gd" id="2_ym3hx"]
+[ext_resource type="Script" path="res://src/data_types/warden_stats.gd" id="3_rau03"]
+[ext_resource type="PackedScene" path="res://assets/placeholder/wardens/ph_aegis.tscn" id="4_7ghid"]
+
+[sub_resource type="Resource" id="Resource_04c07"]
+script = ExtResource("3_rau03")
+damage = 6.0
+attacks_per_second = 0.9
+attack_range = 5.0
+crit_chance = 0.0
+crit_multiplier = 1.5
+
+[resource]
+script = ExtResource("2_ym3hx")
+id = &"aegis"
+display_name = "Aegis"
+role = "Defensive specialist"
+affinity = ExtResource("1_5prxa")
+summon_cost = 120
+stats = SubResource("Resource_04c07")
+ability_name = "Sanctuary Shield"
+ability_description = "Raises a great shield over the Rift Core and drives nearby enemies back."
+view_scene = ExtResource("4_7ghid")

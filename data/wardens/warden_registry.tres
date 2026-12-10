@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="WardenRegistry" format=3]
+
+[ext_resource type="Script" path="res://src/data_types/warden_registry.gd" id="1_yhayo"]
+[ext_resource type="Script" path="res://src/data_types/warden_definition.gd" id="2_b0c0e"]
+[ext_resource type="Resource" path="res://data/wardens/pyra.tres" id="3_rhbpr"]
+[ext_resource type="Resource" path="res://data/wardens/glacien.tres" id="4_pq1gv"]
+[ext_resource type="Resource" path="res://data/wardens/volt.tres" id="5_k63u0"]
+[ext_resource type="Resource" path="res://data/wardens/thorn.tres" id="6_1ck2m"]
+[ext_resource type="Resource" path="res://data/wardens/aegis.tres" id="7_3t2fa"]
+[ext_resource type="Resource" path="res://data/wardens/solara.tres" id="8_tq787"]
+
+[resource]
+script = ExtResource("1_yhayo")
+wardens = Array[ExtResource("2_b0c0e")]([ExtResource("3_rhbpr"), ExtResource("4_pq1gv"), ExtResource("5_k63u0"), ExtResource("6_1ck2m"), ExtResource("7_3t2fa"), ExtResource("8_tq787")])

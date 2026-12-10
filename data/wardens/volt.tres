@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="WardenDefinition" format=3]
+
+[ext_resource type="Resource" path="res://data/affinities/storm.tres" id="1_3jgcq"]
+[ext_resource type="Script" path="res://src/data_types/warden_definition.gd" id="2_4erw3"]
+[ext_resource type="Script" path="res://src/data_types/warden_stats.gd" id="3_xegkc"]
+[ext_resource type="PackedScene" path="res://assets/placeholder/wardens/ph_volt.tscn" id="4_1wo0w"]
+
+[sub_resource type="Resource" id="Resource_hm8mi"]
+script = ExtResource("3_xegkc")
+damage = 14.0
+attacks_per_second = 1.1
+attack_range = 8.0
+crit_chance = 0.2
+crit_multiplier = 2.0
+
+[resource]
+script = ExtResource("2_4erw3")
+id = &"volt"
+display_name = "Volt"
+role = "Electrical damage specialist"
+affinity = ExtResource("1_3jgcq")
+summon_cost = 110
+stats = SubResource("Resource_hm8mi")
+ability_name = "Thunderstorm"
+ability_description = "Calls lightning strikes across an area for several seconds."
+view_scene = ExtResource("4_1wo0w")

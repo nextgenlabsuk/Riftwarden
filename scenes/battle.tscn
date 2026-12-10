@@ -1,0 +1,70 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://src/battle/battle_controller.gd" id="1_ctrl"]
+[ext_resource type="Resource" path="res://data/balance/battle_config.tres" id="2_cfg"]
+[ext_resource type="Resource" path="res://data/decks/starter_deck.tres" id="3_deck"]
+[ext_resource type="Resource" path="res://data/battlefields/shattered_crossing.tres" id="4_layout"]
+[ext_resource type="Script" path="res://src/battle/camera_rig.gd" id="5_cam"]
+[ext_resource type="Script" path="res://src/battle/battlefield_view.gd" id="6_field"]
+[ext_resource type="Script" path="res://src/battle/grid_view.gd" id="7_grid"]
+[ext_resource type="Script" path="res://src/ui/hud/battle_hud.gd" id="8_hud"]
+[ext_resource type="Script" path="res://src/battle/debug_tools.gd" id="9_debug"]
+
+[sub_resource type="ProceduralSkyMaterial" id="Sky_mat"]
+sky_top_color = Color(0.09, 0.08, 0.2, 1)
+sky_horizon_color = Color(0.36, 0.3, 0.48, 1)
+ground_bottom_color = Color(0.05, 0.05, 0.08, 1)
+ground_horizon_color = Color(0.3, 0.26, 0.4, 1)
+
+[sub_resource type="Sky" id="Sky_main"]
+sky_material = SubResource("Sky_mat")
+
+[sub_resource type="Environment" id="Env_main"]
+background_mode = 2
+sky = SubResource("Sky_main")
+ambient_light_source = 3
+ambient_light_color = Color(0.55, 0.58, 0.75, 1)
+ambient_light_energy = 0.6
+tonemap_mode = 3
+glow_enabled = true
+glow_intensity = 0.6
+glow_bloom = 0.05
+fog_enabled = false
+
+[node name="Battle" type="Node3D"]
+script = ExtResource("1_ctrl")
+config = ExtResource("2_cfg")
+deck = ExtResource("3_deck")
+layout = ExtResource("4_layout")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Env_main")
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.866025, -0.321394, 0.383022, 0, 0.766044, 0.642788, -0.5, -0.55667, 0.663414, 0, 12, 0)
+light_color = Color(1, 0.94, 0.85, 1)
+light_energy = 1.3
+shadow_enabled = true
+directional_shadow_max_distance = 80.0
+
+[node name="CameraRig" type="Node3D" parent="."]
+script = ExtResource("5_cam")
+
+[node name="Camera3D" type="Camera3D" parent="CameraRig"]
+current = true
+fov = 36.0
+
+[node name="BattlefieldView" type="Node3D" parent="."]
+script = ExtResource("6_field")
+
+[node name="GridView" type="Node3D" parent="."]
+script = ExtResource("7_grid")
+
+[node name="WardenLayer" type="Node3D" parent="."]
+
+[node name="BattleHud" type="CanvasLayer" parent="."]
+script = ExtResource("8_hud")
+
+[node name="DebugTools" type="Node" parent="." node_paths=PackedStringArray("controller")]
+script = ExtResource("9_debug")
+controller = NodePath("..")
