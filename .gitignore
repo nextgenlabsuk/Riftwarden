@@ -1,0 +1,11 @@
+# Godot
+.godot/
+.import/
+*.translation
+export_presets.cfg
+android/
+# Tooling output
+build/
+*.tmp
+.DS_Store
+Thumbs.db
