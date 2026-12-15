@@ -1,9 +1,11 @@
 extends SceneTree
 ## Turns generated unit paintings into game-ready sprites.
 ##
-## Drop one image per unit into assets/units/source/<card_id>.png (or .jpg/.webp):
-## the character facing right, whole body in frame, on a flat background
-## (pure green #00FF00 keys best; any flat colour works).
+## Drop single paintings into assets/units/source/<card_id>_<view>.png (or
+## .jpg/.webp), view = up, down, left or right (no suffix = right): the
+## character whole in frame on a flat background (pure green #00FF00 keys
+## best; any flat colour works). For 2 x 2 turnaround sheets use
+## tools/slice_unit_sheet.py instead.
 ##
 ## For each file this tool:
 ##   1. keys out the background (colour sampled from the image corners), with
@@ -12,14 +14,13 @@ extends SceneTree
 ##   2. trims to the visible character;
 ##   3. scales it so its height is TARGET_HEIGHT (big units up to MAX_SIZE wide)
 ##      on a CANVAS x CANVAS transparent canvas, centred on x, feet on BASELINE;
-##   4. writes assets/units/<card_id>.png (master) and a half-size
-##      assets/units/<card_id>_256.png for in-game use.
+##   4. writes UnitArt.path(card_id, view), i.e.
+##      assets/units/<faction>/<card_id>/<card_id>_<view>.png.
 ##
 ## Run (no display needed):
 ##   godot --headless --path . -s res://tools/import_unit_art.gd [-- --only=<card_id>]
 
 const SOURCE_DIR := "res://assets/units/source/"
-const OUT_DIR := "res://assets/units/"
 const CANVAS := 512
 const BASELINE := 448     # feet line, in pixels from the top
 const TARGET_HEIGHT := 360
@@ -42,6 +43,11 @@ func _initialize() -> void:
 		if not EXTENSIONS.has(ext) or file.ends_with(".import"):
 			continue
 		var card_id := file.get_basename()
+		var view := "right"
+		for direction in UnitArt.DIRECTIONS:
+			if card_id.ends_with("_" + direction):
+				view = direction
+				card_id = card_id.trim_suffix("_" + direction)
 		if only != "" and card_id != only:
 			continue
 		var source := Image.load_from_file(ProjectSettings.globalize_path(SOURCE_DIR + file))
@@ -49,13 +55,12 @@ func _initialize() -> void:
 			push_warning("Could not read %s" % file)
 			continue
 		var sprite := process(source)
-		sprite.save_png(ProjectSettings.globalize_path(OUT_DIR + card_id + ".png"))
-		var half := sprite.duplicate() as Image
-		half.resize(CANVAS / 2, CANVAS / 2, Image.INTERPOLATE_LANCZOS)
-		half.save_png(ProjectSettings.globalize_path(OUT_DIR + card_id + "_256.png"))
-		print("  %s" % card_id)
+		var out := ProjectSettings.globalize_path(UnitArt.path(card_id, view))
+		DirAccess.make_dir_recursive_absolute(out.get_base_dir())
+		sprite.save_png(out)
+		print("  %s (%s)" % [card_id, view])
 		count += 1
-	print("Imported %d unit painting(s) to %s" % [count, OUT_DIR])
+	print("Imported %d unit painting(s) to %s" % [count, UnitArt.DIR])
 	quit()
 
 

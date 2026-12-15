@@ -1,31 +1,67 @@
 class_name UnitArt
 extends RefCounted
-## Painted unit sprites imported by tools/import_unit_art.gd into
-## assets/units/. Each is a transparent square canvas with the unit facing
-## right, centred, feet on the same baseline. Missing files return null, so
-## callers fall back to the procedural figures.
+## Painted unit art: four directional sprites per unit, in its own folder:
+##
+##   assets/units/<faction>/<card_id>/<card_id>_{up,down,left,right}.png
+##   assets/units/<faction>/<card_id>/<card_id>_portrait.png   (card tile)
+##
+## Made by tools/slice_unit_sheet.py (2 x 2 turnaround sheets) or
+## tools/import_unit_art.gd (single paintings). Every sprite is a transparent
+## CANVAS x CANVAS image with the unit centred on its feet, feet on BASELINE.
+## A unit with no art (or any of its four views missing) returns null / false,
+## and the procedural UnitRig figure is used instead.
 
 const DIR := "res://assets/units/"
-const FULL_SIZE := 512
+const CANVAS := 512
 const BASELINE := 448
+const DIRECTIONS: Array[String] = ["up", "down", "left", "right"]
+const FACTION_DIRS: Dictionary = {
+	"ig": "iron_gear", "vw": "verdant_wilds", "ac": "abyssal_choir", "sf": "sunforged",
+}
 
 ## Kept alive here: a texture drawn in _draw() must outlive the call.
 static var _cache: Dictionary = {}
 
 
-## The in-game (256 px) sprite, or the 512 master with full = true.
-static func texture(card_id: String, full: bool = false) -> Texture2D:
-	var path := DIR + card_id + ("" if full else "_256") + ".png"
-	if not _cache.has(path):
-		_cache[path] = load(path) as Texture2D if ResourceLoader.exists(path) else null
-	return _cache[path] as Texture2D
+static func folder(card_id: String) -> String:
+	return DIR + str(FACTION_DIRS.get(card_id.left(2), "other")) + "/" + card_id + "/"
 
 
+static func path(card_id: String, view: String) -> String:
+	return folder(card_id) + card_id + "_" + view + ".png"
+
+
+## One directional view ("up", "down", "left", "right") or "portrait".
+static func texture(card_id: String, view: String = "down") -> Texture2D:
+	var file := path(card_id, view)
+	if not _cache.has(file):
+		_cache[file] = load(file) as Texture2D if ResourceLoader.exists(file) else null
+	return _cache[file] as Texture2D
+
+
+## True only when all four directions exist.
 static func has_art(card_id: String) -> bool:
-	return texture(card_id) != null
+	for view in DIRECTIONS:
+		if texture(card_id, view) == null:
+			return false
+	return true
 
 
-## Offset for a Sprite2D so its node origin sits at the unit's feet.
-static func feet_offset(size: int) -> Vector2:
-	var scale := float(size) / FULL_SIZE
-	return Vector2(0.0, (FULL_SIZE * 0.5 - BASELINE) * scale)
+static func portrait(card_id: String) -> Texture2D:
+	return texture(card_id, "portrait")
+
+
+## Which of the four views shows a figure turned to this yaw (radians about
+## Y; 0 faces +Z, toward the camera, PI/2 faces +X, screen right).
+static func view_for_yaw(yaw: float) -> String:
+	var turn := wrapf(yaw, -PI, PI)
+	if absf(turn) <= PI / 4.0:
+		return "down"
+	if absf(turn) >= 3.0 * PI / 4.0:
+		return "up"
+	return "right" if turn > 0.0 else "left"
+
+
+## Pixel offset (Sprite2D/Sprite3D, y up) that puts the node origin at the feet.
+static func feet_offset_3d() -> Vector2:
+	return Vector2(0.0, BASELINE - CANVAS * 0.5)

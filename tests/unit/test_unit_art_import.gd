@@ -41,4 +41,5 @@ func test_edge_pixels_lose_their_green_spill() -> void:
 func test_missing_art_falls_back() -> void:
 	assert_null(UnitArt.texture("not_a_card"))
 	assert_false(UnitArt.has_art("not_a_card"))
-	assert_eq(UnitArt.feet_offset(256), Vector2(0, -96))
+	assert_false(UnitArt.has_art("sf_dawn_lancer"), "no painted art yet")
+	assert_eq(UnitArt.feet_offset_3d(), Vector2(0, 192))

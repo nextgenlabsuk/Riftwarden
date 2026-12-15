@@ -13,6 +13,8 @@ static var _cache: Dictionary = {}
 
 static func get_portrait(card_id: String) -> Texture2D:
 	if not _cache.has(card_id):
+		# Painted art (assets/units/...) wins over the rendered figure.
+		var painted := UnitArt.portrait(card_id)
 		var path := DIR + card_id + ".png"
-		_cache[card_id] = load(path) as Texture2D if ResourceLoader.exists(path) else null
+		_cache[card_id] = painted if painted != null else (load(path) as Texture2D if ResourceLoader.exists(path) else null)
 	return _cache[card_id] as Texture2D

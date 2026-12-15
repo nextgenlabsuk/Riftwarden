@@ -25,6 +25,9 @@ var rank: int = 1
 var look: Dictionary = {}
 var anim: UnitAnimState
 var rig: UnitRig
+## Painted four-direction art for this card, when it has some (else null and
+## the procedural rig is shown).
+var sprite: UnitSprite
 ## Where the next release should go (set by the arena with each attack).
 var pending_target: Vector3 = Vector3.ZERO
 var pending_target_id: int = -1
@@ -69,6 +72,12 @@ func _ready() -> void:
 	add_child(_model)
 	rig = UnitRig.new(look)
 	_model.add_child(rig)
+	if UnitArt.has_art(card_id):
+		# Painted art replaces the figure on screen; the rig keeps running
+		# hidden so facing, timing and the muzzle point stay the same.
+		sprite = UnitSprite.new(card_id)
+		_model.add_child(sprite)
+		rig.visible = false
 
 	_selection = _ring(1.05, Color(1.0, 0.9, 0.45, 0.9))
 	_selection.name = "Selection"
@@ -108,6 +117,8 @@ func _process(delta: float) -> void:
 	if anim.advance(delta):
 		released.emit(self)
 	rig.animate(_time, anim, delta)
+	if sprite != null:
+		sprite.animate(_time, screen_yaw(), anim)
 	if _twin_on:
 		var pulse := 0.5 + 0.5 * sin(_time * 7.0)
 		_twin.scale = Vector3.ONE * (1.0 + 0.08 * pulse)
@@ -115,6 +126,23 @@ func _process(delta: float) -> void:
 		_badge.position.y = BADGE_HEIGHT + 0.12 * pulse
 	if _jam_ring.visible:
 		_jam_ring.rotation.y = -_time * 3.0
+
+
+## Which way the figure faces as seen on screen: 0 = toward the camera,
+## PI/2 = screen right, PI = away (up the screen), -PI/2 = screen left.
+func screen_yaw() -> float:
+	var camera := get_viewport().get_camera_3d() if is_inside_tree() else null
+	if camera == null:
+		return rig.rotation.y
+	var facing := rig.global_basis.z
+	var right := camera.global_basis.x
+	var toward := camera.global_basis.z
+	facing.y = 0.0
+	right.y = 0.0
+	toward.y = 0.0
+	if facing.length_squared() < 0.0001 or toward.length_squared() < 0.0001:
+		return rig.rotation.y
+	return atan2(facing.dot(right.normalized()), facing.dot(toward.normalized()))
 
 
 func get_rank_text() -> String:
