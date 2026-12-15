@@ -74,9 +74,7 @@ The JSON and the project rules leave the following open, so each is a placeholde
 - **Profile.** The new profile starts with 1,000 gold, 120 gems and every Common and Rare unlocked. The arena names, quest list, rewards, shop prices and chest odds are placeholders too.
 - **Deck synergy badges.** These only count how many deck cards come from each faction. No synergy bonus is applied yet.
 - **Weekend Faction Clash.** The rules shown on its screen are a design preview.
-- **Wave plan.** There are 15 waves. HP is 70 × 1.22^(wave − 1), elites have 2.5× HP, and saboteurs appear from wave 3. The JSON has no wave data.
-- **Kill rewards.** Normal enemies give 10 Mana, elites and saboteurs 15, minibosses 60 and bosses 150.
-- **Battle results.** A win gives +30 trophies and 120 gold, and a loss costs 10 trophies.
+- **Waves, enemies, bosses and trophies.** These now come from `data/world/world.json`. See `docs/WORLD.md`.
 
 ## Out-of-game menus
 
@@ -106,7 +104,7 @@ Screenshots are in `docs/screenshots/menus/`.
 - **Bottom bar.** The bar holds only the Summon button, which shows the current cost. If the board is full, a "Board Full" toast shows and no Mana is spent.
 - **Merging.** Tap a unit, then tap a glowing twin, or drag one unit onto its twin. A mismatch shows a toast.
 - **HUD.** The left panel shows the gate hearts, the wave count and countdown, the boss tracker and Mana. The right panel inspects the selected unit.
-- **Waves.** `CardWaveRunner` runs 15 waves. Every 5th wave is a boss wave, and waves 3, 8 and 13 bring a miniboss.
+- **Waves.** `CardWaveRunner` runs the stage's 30 waves from `world.json`, with bosses on waves 15 and 30. The arena plays the stage that matches the player's trophies.
 - **Old Warden battle.** The card arena replaces the card-select deploy battle from PR 5 in the menu flow. That scene is still in the repo but is no longer opened from the menu.
 
 Screenshots are in `docs/screenshots/card-menu/`.

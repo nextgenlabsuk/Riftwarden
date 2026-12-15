@@ -1,0 +1,380 @@
+{
+  "schema_version": "1.0.0",
+  "game_title": "Aetheria: Clash of Factions",
+  "world_name": "Aetheria",
+  "notes": "Single source for world stages, enemies, bosses, waves and trophy progression. Values marked custom_addition in this file are placeholders, invented to fill gaps in the brief.",
+
+  "factions": [
+    {
+      "id": "iron_gear",
+      "card_faction": "Iron & Gear",
+      "realm": "The Steamwork Bastion",
+      "homeland": "Cogspire",
+      "tagline": "Every bolt a promise. Every gear a vow.",
+      "lore": "Steam-driven inventors, clockwork golems and aether tinkers from Cogspire, a foundry city that floats on aether-boilers above the clouds. They hold the line with precision, pressure and patience.",
+      "landmarks": ["The Great Furnace", "Brass Lift Docks", "Aetherworks Spire"]
+    },
+    {
+      "id": "verdant_wilds",
+      "card_faction": "Verdant Wilds",
+      "realm": "The Deeproot Canopy",
+      "homeland": "The Great Canopy",
+      "tagline": "The root remembers.",
+      "lore": "Nature spirits, fungal colonies, predatory beasts and druids who guard the Great Canopy and the Sporewood Grove. They answer every invasion with thorn, spore and fang.",
+      "landmarks": ["Sporewood Grove", "The Elder Bough", "Hollowroot Tunnels"]
+    },
+    {
+      "id": "abyssal_choir",
+      "card_faction": "Abyssal Choir",
+      "realm": "The Echoing Void",
+      "homeland": "The Dark Sunder",
+      "tagline": "Listen. The Void is singing.",
+      "lore": "Occult cantors, bellringers, hex scribes and rift shepherds who draw shadow and resonance up from the Dark Sunder, a wound in the world that still hums with an endless hymn.",
+      "landmarks": ["The Sunder Rim", "Cathedral of Echoes", "The Obelisk Choir"]
+    },
+    {
+      "id": "sunforged",
+      "card_faction": "Sunforged",
+      "realm": "The Celestial Citadel",
+      "homeland": "Dawnspire",
+      "tagline": "By the first light, we stand.",
+      "lore": "Holy paladins, solar mages and relic-keepers who draw power from the Sunstone peaks of Dawnspire. Their light burns brightest when the night is longest.",
+      "landmarks": ["The Sunstone Peaks", "Hall of First Light", "The Sun Gates"]
+    }
+  ],
+
+  "stages": [
+    {
+      "id": "shattered_crossing",
+      "order": 1,
+      "name": "Shattered Crossing",
+      "subtitle": "Floating Islands",
+      "trophy_min": 0,
+      "trophy_max": 199,
+      "home_faction": null,
+      "description": "Drifting islands joined by mossy stone paths, ancient archways and aether-falls that pour into the sky below.",
+      "theme": {
+        "terrain": "mossy floating islands",
+        "path": "mossy stone",
+        "landmarks": ["ancient archways", "aether-falls", "crystal outcrops"],
+        "sky_color": "#2a1f4d",
+        "accent_color": "#b58cff"
+      },
+      "difficulty": {"hp_multiplier": 1.0, "speed_multiplier": 1.0},
+      "minion_pool": [
+        {"enemy": "clockwork_scrapper", "weight": 3},
+        {"enemy": "spore_goblin", "weight": 3},
+        {"enemy": "bramble_boar", "weight": 1, "from_wave": 2},
+        {"enemy": "void_beetle", "weight": 1, "from_wave": 3}
+      ],
+      "miniboss_rotation": ["steam_juggernaut", "thornback_grizzly", "shadow_fiend", "sun_breaker"],
+      "bosses": {"15": "golem_chief", "30": "great_corruptor"},
+      "unlock_reward": {"gold": 0, "gems": 0}
+    },
+    {
+      "id": "cogspire_foundries",
+      "order": 2,
+      "name": "Cogspire Foundries",
+      "subtitle": "The Steamwork Bastion",
+      "trophy_min": 200,
+      "trophy_max": 499,
+      "home_faction": "iron_gear",
+      "description": "Iron walkways over molten canals, giant spinning gears and steam vents that hiss across the track.",
+      "theme": {
+        "terrain": "iron foundry decks",
+        "path": "riveted iron walkways",
+        "landmarks": ["molten canals", "spinning gears", "steam vents"],
+        "sky_color": "#3a2418",
+        "accent_color": "#ff9a3c"
+      },
+      "difficulty": {"hp_multiplier": 1.35, "speed_multiplier": 1.05},
+      "minion_pool": [
+        {"enemy": "clockwork_scrapper", "weight": 5},
+        {"enemy": "spore_goblin", "weight": 1},
+        {"enemy": "bramble_boar", "weight": 1, "from_wave": 2},
+        {"enemy": "void_beetle", "weight": 1, "from_wave": 3}
+      ],
+      "miniboss_rotation": ["steam_juggernaut", "steam_juggernaut", "sun_breaker", "shadow_fiend"],
+      "bosses": {"15": "golem_chief", "30": "sunstone_goliath"},
+      "unlock_reward": {"gold": 300, "gems": 20}
+    },
+    {
+      "id": "sporewood_thicket",
+      "order": 3,
+      "name": "Sporewood Thicket",
+      "subtitle": "The Deeproot Canopy",
+      "trophy_min": 500,
+      "trophy_max": 999,
+      "home_faction": "verdant_wilds",
+      "description": "Bioluminescent mushrooms light root tunnels and bramble pathways under the Great Canopy.",
+      "theme": {
+        "terrain": "glowing forest floor",
+        "path": "bramble pathways",
+        "landmarks": ["glowing mushrooms", "root tunnels", "bramble arches"],
+        "sky_color": "#0f2a22",
+        "accent_color": "#6dffb0"
+      },
+      "difficulty": {"hp_multiplier": 1.8, "speed_multiplier": 1.1},
+      "minion_pool": [
+        {"enemy": "clockwork_scrapper", "weight": 1},
+        {"enemy": "spore_goblin", "weight": 4},
+        {"enemy": "bramble_boar", "weight": 3, "from_wave": 2},
+        {"enemy": "void_beetle", "weight": 1, "from_wave": 3}
+      ],
+      "miniboss_rotation": ["thornback_grizzly", "thornback_grizzly", "shadow_fiend", "steam_juggernaut"],
+      "bosses": {"15": "great_corruptor", "30": "gloom_weaver"},
+      "unlock_reward": {"gold": 500, "gems": 30}
+    },
+    {
+      "id": "abyssal_vaults",
+      "order": 4,
+      "name": "Abyssal Vaults",
+      "subtitle": "The Echoing Void",
+      "trophy_min": 1000,
+      "trophy_max": 1799,
+      "home_faction": "abyssal_choir",
+      "description": "Rune-etched cobblestone winds between dark purple crystal rifts and slowly turning floating obelisks.",
+      "theme": {
+        "terrain": "void-cracked stone",
+        "path": "rune-etched cobblestone",
+        "landmarks": ["purple crystal rifts", "floating obelisks", "echo bells"],
+        "sky_color": "#150a26",
+        "accent_color": "#a64dff"
+      },
+      "difficulty": {"hp_multiplier": 2.4, "speed_multiplier": 1.15},
+      "minion_pool": [
+        {"enemy": "clockwork_scrapper", "weight": 1},
+        {"enemy": "spore_goblin", "weight": 2},
+        {"enemy": "bramble_boar", "weight": 1, "from_wave": 2},
+        {"enemy": "void_beetle", "weight": 4, "from_wave": 2}
+      ],
+      "miniboss_rotation": ["shadow_fiend", "shadow_fiend", "thornback_grizzly", "sun_breaker"],
+      "bosses": {"15": "gloom_weaver", "30": "great_corruptor"},
+      "unlock_reward": {"gold": 800, "gems": 50}
+    },
+    {
+      "id": "dawnspire_citadel",
+      "order": 5,
+      "name": "Dawnspire Citadel",
+      "subtitle": "The Celestial Citadel",
+      "trophy_min": 1800,
+      "trophy_max": null,
+      "home_faction": "sunforged",
+      "description": "Golden marble walkways under celestial banners, guarded by glowing sun gates at the peak of Dawnspire.",
+      "theme": {
+        "terrain": "white and gold marble terraces",
+        "path": "golden marble walkways",
+        "landmarks": ["celestial banners", "glowing sun gates", "sunstone braziers"],
+        "sky_color": "#3d3a6b",
+        "accent_color": "#ffd76a"
+      },
+      "difficulty": {"hp_multiplier": 3.2, "speed_multiplier": 1.2},
+      "minion_pool": [
+        {"enemy": "clockwork_scrapper", "weight": 2},
+        {"enemy": "spore_goblin", "weight": 2},
+        {"enemy": "bramble_boar", "weight": 2, "from_wave": 2},
+        {"enemy": "void_beetle", "weight": 2, "from_wave": 2}
+      ],
+      "miniboss_rotation": ["sun_breaker", "sun_breaker", "steam_juggernaut", "thornback_grizzly"],
+      "bosses": {"15": "sunstone_goliath", "30": "golem_chief"},
+      "unlock_reward": {"gold": 1200, "gems": 80}
+    }
+  ],
+
+  "enemies": [
+    {
+      "id": "clockwork_scrapper",
+      "name": "Clockwork Scrapper",
+      "tier": "minion",
+      "kind": "normal",
+      "faction": "iron_gear",
+      "description": "A rattling salvage-bot made of spare plates. Its scrap armour shrugs off a little of every hit.",
+      "hp_multiplier": 1.0,
+      "speed": 1.0,
+      "mana_reward": 10,
+      "traits": {"armor_percent": 0.1}
+    },
+    {
+      "id": "spore_goblin",
+      "name": "Spore-Goblin",
+      "tier": "minion",
+      "kind": "normal",
+      "faction": "verdant_wilds",
+      "description": "A quick, fragile goblin wrapped in puffball spores.",
+      "hp_multiplier": 0.7,
+      "speed": 1.45,
+      "mana_reward": 10,
+      "traits": {}
+    },
+    {
+      "id": "bramble_boar",
+      "name": "Bramble Boar",
+      "tier": "minion",
+      "kind": "elite",
+      "faction": "verdant_wilds",
+      "description": "A thorn-hided boar. When wounded it charges.",
+      "hp_multiplier": 2.5,
+      "speed": 0.85,
+      "mana_reward": 15,
+      "traits": {"enrage_below_hp": 0.5, "enrage_speed_multiplier": 1.6}
+    },
+    {
+      "id": "void_beetle",
+      "name": "Void Beetle",
+      "tier": "minion",
+      "kind": "saboteur",
+      "faction": "abyssal_choir",
+      "description": "A chittering beetle that spits void-ink, jamming a random unit's attacks.",
+      "hp_multiplier": 1.4,
+      "speed": 1.0,
+      "mana_reward": 15,
+      "traits": {}
+    },
+    {
+      "id": "steam_juggernaut",
+      "name": "Steam Juggernaut",
+      "tier": "miniboss",
+      "kind": "miniboss",
+      "faction": "iron_gear",
+      "description": "A boiler on legs. Thick plating cuts down all damage it takes.",
+      "hp_multiplier": 8.0,
+      "speed": 0.65,
+      "mana_reward": 60,
+      "traits": {"armor_percent": 0.3}
+    },
+    {
+      "id": "thornback_grizzly",
+      "name": "Thornback Grizzly",
+      "tier": "miniboss",
+      "kind": "miniboss",
+      "faction": "verdant_wilds",
+      "description": "A great bear with a spined back. It rampages when hurt.",
+      "hp_multiplier": 8.0,
+      "speed": 0.7,
+      "mana_reward": 60,
+      "traits": {"enrage_below_hp": 0.5, "enrage_speed_multiplier": 1.8}
+    },
+    {
+      "id": "shadow_fiend",
+      "name": "Shadow Fiend",
+      "tier": "miniboss",
+      "kind": "miniboss",
+      "faction": "abyssal_choir",
+      "description": "A fiend of living shadow that blinks forward along the track.",
+      "hp_multiplier": 6.5,
+      "speed": 0.75,
+      "mana_reward": 60,
+      "traits": {"blink_interval_sec": 6.0, "blink_distance": 2.0}
+    },
+    {
+      "id": "sun_breaker",
+      "name": "Sun-Breaker",
+      "tier": "miniboss",
+      "kind": "miniboss",
+      "faction": "sunforged",
+      "description": "A fallen paladin behind a cracked sunstone barrier that soaks damage before it can be hurt.",
+      "hp_multiplier": 7.0,
+      "speed": 0.7,
+      "mana_reward": 60,
+      "traits": {"barrier_percent": 0.3}
+    }
+  ],
+
+  "bosses": [
+    {
+      "id": "golem_chief",
+      "name": "Golem Chief",
+      "faction": "iron_gear",
+      "description": "The foreman of the scrap golems. It slams the ground and stuns random tiles, disabling the units on them for a moment.",
+      "hp_multiplier": 25.0,
+      "speed": 0.55,
+      "mana_reward": 150,
+      "traits": {"armor_percent": 0.1},
+      "behavior": {
+        "type": "tile_stun",
+        "interval_sec": 7.0,
+        "first_delay_sec": 4.0,
+        "tiles": 2,
+        "duration_sec": 2.5,
+        "wards_and_shields_block": true
+      }
+    },
+    {
+      "id": "gloom_weaver",
+      "name": "Gloom Weaver",
+      "faction": "abyssal_choir",
+      "description": "A spider-shaped shade that spins shadow webs over random grid tiles. Webbed units attack slowly, and nothing can be summoned onto a webbed tile.",
+      "hp_multiplier": 22.0,
+      "speed": 0.6,
+      "mana_reward": 150,
+      "traits": {},
+      "behavior": {
+        "type": "web_traps",
+        "interval_sec": 9.0,
+        "first_delay_sec": 3.0,
+        "tiles": 3,
+        "duration_sec": 8.0,
+        "attack_speed_multiplier": 0.4,
+        "blocks_summon": true
+      }
+    },
+    {
+      "id": "great_corruptor",
+      "name": "The Great Corruptor",
+      "faction": "verdant_wilds",
+      "description": "A rotting colossus that feeds on death. Each time another enemy dies near it on the track, it heals.",
+      "hp_multiplier": 24.0,
+      "speed": 0.5,
+      "mana_reward": 150,
+      "traits": {},
+      "behavior": {
+        "type": "heal_on_nearby_death",
+        "radius": 4.0,
+        "heal_percent_max_hp": 0.06,
+        "max_heals": 25
+      }
+    },
+    {
+      "id": "sunstone_goliath",
+      "name": "Sunstone Goliath",
+      "faction": "sunforged",
+      "description": "A walking sunstone statue. It absorbs pierce damage and shrugs off small hits, so only big burst hits really hurt it.",
+      "hp_multiplier": 20.0,
+      "speed": 0.5,
+      "mana_reward": 150,
+      "traits": {},
+      "behavior": {
+        "type": "pierce_absorb_burst",
+        "pierce_absorb_percent": 1.0,
+        "burst_threshold_percent_max_hp": 0.01,
+        "small_hit_multiplier": 0.35
+      }
+    }
+  ],
+
+  "waves": {
+    "total": 30,
+    "boss_waves": [15, 30],
+    "miniboss_waves": [5, 10, 20, 25],
+    "first_countdown_sec": 12.0,
+    "break_sec": 5.0,
+    "spawn_interval_sec": 0.9,
+    "base_hp": 70.0,
+    "hp_growth_per_wave": 1.14,
+    "base_speed": 1.1,
+    "base_count": 6,
+    "count_per_wave": 0.5,
+    "max_count": 22,
+    "custom_addition": true
+  },
+
+  "progression": {
+    "win_trophies": 30,
+    "loss_trophies": -10,
+    "win_gold_base": 120,
+    "win_gold_per_stage": 40,
+    "boss_bonus_gold": 25,
+    "stages_stay_unlocked": true,
+    "custom_addition": true
+  }
+}

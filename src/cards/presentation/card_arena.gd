@@ -12,14 +12,16 @@ signal finished(victory: bool)
 const STEP := CardBattle.STEP
 const HAZARD_COLORS: Dictionary = {&"crater": Color(1.0, 0.35, 0.15, 0.3), &"scorch": Color(1.0, 0.7, 0.2, 0.35)}
 ## [Custom addition] Trophy and gold results for a finished battle.
-const WIN_TROPHIES := 30
-const LOSS_TROPHIES := -10
-const WIN_GOLD := 120
 
 @export var layout: BattlefieldLayout
-@export var wave_count: int = 15
+## Overrides the wave count from world.json (0 = use the data).
+@export var wave_count: int = 0
+## World stage to play. Empty: the profile's stage by trophies, else the first.
+@export var stage_id: String = ""
 
 var registry: CardRegistry
+var world: WorldData
+var stage: Dictionary = {}
 var battle: CardBattle
 var waves: CardWaveRunner
 var geometry: GridGeometry
@@ -49,6 +51,7 @@ var _unit_views: Dictionary = {}  # unit_id -> CardUnitView
 var _enemy_views: Dictionary = {}  # enemy_id -> CardEnemyView
 var _accumulator: float = 0.0
 var _tile_marks: Dictionary = {}  # tile -> MeshInstance3D (star-lines and wards)
+var _boss_marks: Dictionary = {}  # tile -> MeshInstance3D (tile stuns and webs)
 var _tether_nodes: Array[Node3D] = []
 ## [hazard Dictionary, Array of Node3D] pairs. Matched by identity: the
 ## simulation mutates each hazard (its timer), so it cannot be a dictionary key.
@@ -68,7 +71,11 @@ func _ready() -> void:
 	battle.lane_count = maxi(layout.routes.size(), 1)
 	if profile != null:
 		battle.factory.card_levels = profile.card_levels_for(deck)
-	waves = CardWaveRunner.new(battle, wave_count)
+	world = WorldData.load_default()
+	if stage_id.is_empty():
+		stage_id = str(profile.current_stage().get("id", "")) if profile != null else str(world.stages[0].get("id", ""))
+	waves = CardWaveRunner.new(battle, world, stage_id, wave_count)
+	stage = waves.stage
 	geometry = GridGeometry.new(layout)
 	for points in layout.routes:
 		routes.append(RoutePath.new(points))
@@ -93,8 +100,11 @@ func _ready() -> void:
 	battle.ability_fired.connect(_on_ability_fired)
 	battle.hazard_detonated.connect(_on_hazard_detonated)
 	battle.ward_broken.connect(func(tile: int) -> void: _pulse_tile(tile, Color(0.5, 0.8, 1.0)))
-	waves.wave_started.connect(func(wave: int, boss: bool) -> void:
-		hud.show_toast("Boss wave %d!" % wave if boss else "Wave %d" % wave))
+	battle.tiles_stunned.connect(_on_tiles_stunned)
+	battle.webs_spawned.connect(_on_webs_spawned)
+	battle.boss_healed.connect(_on_boss_healed)
+	waves.wave_started.connect(_on_wave_started)
+	hud.set_stage_name(str(stage.get("name", "")))
 	waves.all_waves_cleared.connect(func() -> void: _end(true))
 
 	hud.summon_pressed.connect(summon)
@@ -231,7 +241,8 @@ func _sync_all() -> void:
 		if enemy.alive and enemy.is_boss():
 			boss = enemy
 	var countdown := waves.countdown if waves.phase == CardWaveRunner.Phase.PREPARING or waves.phase == CardWaveRunner.Phase.BETWEEN else 0.0
-	hud.set_status(battle.lives, waves.wave, waves.wave_count, countdown, waves.waves_until_boss(), boss, battle.mana)
+	hud.set_status(battle.lives, waves.wave, waves.wave_count, countdown, waves.waves_until_boss(), boss, battle.mana,
+			waves.next_boss_name())
 	var full := battle.board.empty_tiles().is_empty()
 	hud.set_summon(battle.spawn_cost, not full and battle.mana >= battle.spawn_cost and not _ended, full)
 	battlefield_view.set_core_health(float(battle.lives) / 3.0)
@@ -267,6 +278,7 @@ func _sync_all() -> void:
 			var distance := enemy.progress / battle.track_length * route.length
 			view.sync(enemy, route.sample(distance), route.direction_at(distance))
 	_sync_tile_marks()
+	_sync_boss_marks()
 	_sync_tethers()
 	_sync_hazards()
 
@@ -483,12 +495,16 @@ func _end(victory: bool) -> void:
 	_ended = true
 	var detail := "Waves cleared: %d / %d" % [waves.wave if victory else maxi(waves.wave - 1, 0), waves.wave_count]
 	if profile != null:
-		profile.trophies = maxi(profile.trophies + (WIN_TROPHIES if victory else LOSS_TROPHIES), 0)
-		if victory:
-			profile.add_currency(WIN_GOLD, 0)
-		var chest := profile.grant_chest(ChestSystem.BRONZE) if victory else ""
+		var trophy_change := world.win_trophies() if victory else world.loss_trophies()
+		var gold := world.win_gold(stage) if victory else 0
+		if gold > 0:
+			profile.add_currency(gold, 0)
+		var unlocked := profile.add_trophies(trophy_change)
 		profile.changed.emit()
-		detail += "\nTrophies %+d%s" % [WIN_TROPHIES if victory else LOSS_TROPHIES, ("  ·  Gold +%d" % WIN_GOLD) if victory else ""]
+		detail += "\nTrophies %+d%s" % [trophy_change, ("  ·  Gold +%d" % gold) if victory else ""]
+		for reached in unlocked:
+			detail += "\nNew stage unlocked: %s" % str(reached.get("name", ""))
+		var chest := profile.grant_chest(ChestSystem.BRONZE) if victory else ""
 		if not chest.is_empty():
 			detail += "\n%s earned" % ChestSystem.chest_name(chest)
 	hud.show_result(victory, detail)
@@ -537,6 +553,53 @@ func _sync_tile_marks() -> void:
 		var material := mark.material_override as StandardMaterial3D
 		material.albedo_color = Color(1.0, 0.82, 0.3, 0.9) if star else Color(0.45, 0.75, 1.0, 0.9)
 		mark.rotation.y = battle.time * (0.8 if star else -0.4)
+
+
+## Golem Chief stuns (amber) and Gloom Weaver webs (violet) on tiles.
+func _sync_boss_marks() -> void:
+	for tile in CardBoard.tile_count():
+		var stunned := battle.board.is_tile_stunned(tile)
+		var webbed := battle.board.has_web(tile)
+		var mark := _boss_marks.get(tile) as MeshInstance3D
+		if not stunned and not webbed:
+			if mark != null:
+				mark.visible = false
+			continue
+		if mark == null:
+			mark = _ring_mesh(0.7, 12)
+			mark.name = "BossMark_%d" % tile
+			mark.position = _tile_world(tile) + Vector3(0, 0.06, 0)
+			fx_layer.add_child(mark)
+			_boss_marks[tile] = mark
+		mark.visible = true
+		var material := mark.material_override as StandardMaterial3D
+		material.albedo_color = Color(1.0, 0.6, 0.15, 0.95) if stunned else Color(0.55, 0.2, 0.85, 0.9)
+		mark.rotation.y = battle.time * (2.0 if stunned else 0.3)
+
+
+func _on_wave_started(wave: int, is_boss: bool) -> void:
+	if is_boss:
+		var boss_name := str(waves.boss_for_wave(wave).get("name", "Boss"))
+		hud.show_toast("Wave %d: %s approaches!" % [wave, boss_name])
+	else:
+		hud.show_toast("Wave %d" % wave)
+
+
+func _on_tiles_stunned(tiles: PackedInt32Array, _boss: CardEnemy) -> void:
+	for tile in tiles:
+		_pulse_tile(tile, Color(1.0, 0.6, 0.15))
+		_float_text(_tile_world(tile) + Vector3(0, 2.0, 0), "Stunned", Color(1.0, 0.7, 0.3))
+
+
+func _on_webs_spawned(tiles: PackedInt32Array, _boss: CardEnemy) -> void:
+	for tile in tiles:
+		_pulse_tile(tile, Color(0.55, 0.2, 0.85))
+
+
+func _on_boss_healed(boss: CardEnemy, amount: float) -> void:
+	var view := _enemy_views.get(boss.enemy_id) as Node3D
+	if view != null:
+		_float_text(view.global_position + Vector3(0, 2.6, 0), "+%d" % roundi(amount), Color(0.4, 1.0, 0.5))
 
 
 func _sync_tethers() -> void:

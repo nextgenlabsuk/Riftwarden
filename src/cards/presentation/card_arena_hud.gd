@@ -26,6 +26,7 @@ var _left: PanelContainer
 var _right: PanelContainer
 var _wave_label: Label
 var _boss_label: Label
+var _stage_label: Label
 var _boss_bar: ProgressBar
 var _countdown_label: Label
 var _begin_button: Button
@@ -76,7 +77,9 @@ func _build_left() -> void:
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 6)
 	_left.add_child(box)
-	box.add_child(UiTheme.make_label("SHATTERED CROSSING", UiTheme.FONT_TITLE, UiTheme.TEXT))
+	_stage_label = UiTheme.make_label("SHATTERED CROSSING", UiTheme.FONT_TITLE, UiTheme.TEXT)
+	_stage_label.name = "StageLabel"
+	box.add_child(_stage_label)
 	box.add_child(UiTheme.make_heading("Gate"))
 	hearts = HeartsDisplay.new()
 	box.add_child(hearts)
@@ -120,7 +123,12 @@ func _build_right() -> void:
 	show_unit(null)
 
 
-func set_status(lives: int, wave: int, wave_count: int, countdown: float, waves_until_boss: int, boss: CardEnemy, mana: float) -> void:
+func set_stage_name(stage_name: String) -> void:
+	_stage_label.text = stage_name.to_upper()
+
+
+func set_status(lives: int, wave: int, wave_count: int, countdown: float, waves_until_boss: int, boss: CardEnemy, mana: float,
+		next_boss_name: String = "") -> void:
 	hearts.lives = lives
 	_wave_label.text = "%d / %d" % [wave, wave_count]
 	var waiting := countdown > 0.0
@@ -129,12 +137,19 @@ func set_status(lives: int, wave: int, wave_count: int, countdown: float, waves_
 	if waiting:
 		_countdown_label.text = ("First wave in %ds" if wave == 0 else "Next wave in %ds") % ceili(countdown)
 	if boss != null:
-		_boss_label.text = "BOSS · %d%%" % ceili(boss.hp_ratio() * 100.0)
+		var boss_name := boss.display_name if not boss.display_name.is_empty() else "Boss"
+		_boss_label.text = "%s · %d%%" % [boss_name, ceili(boss.hp_ratio() * 100.0)]
 		_boss_bar.visible = true
 		_boss_bar.value = boss.hp_ratio() * 100.0
 	else:
 		_boss_bar.visible = false
-		_boss_label.text = "Boss wave next" if waves_until_boss == 1 else "Boss in %d waves" % waves_until_boss
+		var who := next_boss_name if not next_boss_name.is_empty() else "Boss"
+		if waves_until_boss < 0:
+			_boss_label.text = "No bosses left"
+		elif waves_until_boss == 1:
+			_boss_label.text = "%s next wave" % who
+		else:
+			_boss_label.text = "%s in %d waves" % [who, waves_until_boss]
 	_mana_label.text = str(floori(mana))
 
 

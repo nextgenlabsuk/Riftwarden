@@ -26,6 +26,10 @@ var tethers: Array[Dictionary] = []
 var star_tiles: Dictionary = {}
 ## tile index -> {"charges", "source_id"}
 var wards: Dictionary = {}
+## Boss tile effects. tile -> seconds left (Golem Chief stuns).
+var tile_stuns: Dictionary = {}
+## tile -> {"remaining", "attack_speed_multiplier", "blocks_summon"} (Gloom Weaver webs).
+var webs: Dictionary = {}
 
 
 static func tile_count() -> int:
@@ -187,3 +191,47 @@ func consume_ward(tile: int) -> int:
 	if int(ward["charges"]) <= 0:
 		wards.erase(tile)
 	return source
+
+
+# --- Boss tile effects ---------------------------------------------------------
+
+func stun_tile(tile: int, duration: float) -> void:
+	tile_stuns[tile] = maxf(float(tile_stuns.get(tile, 0.0)), duration)
+
+
+func is_tile_stunned(tile: int) -> bool:
+	return float(tile_stuns.get(tile, 0.0)) > 0.0
+
+
+func add_web(tile: int, duration: float, attack_speed_multiplier: float, blocks_summon: bool) -> void:
+	webs[tile] = {"remaining": duration, "attack_speed_multiplier": attack_speed_multiplier, "blocks_summon": blocks_summon}
+
+
+func has_web(tile: int) -> bool:
+	return webs.has(tile)
+
+
+func web_blocks_summon(tile: int) -> bool:
+	return webs.has(tile) and bool((webs[tile] as Dictionary)["blocks_summon"])
+
+
+## Empty tiles that Summon may use (not under a summon-blocking web).
+func summonable_tiles() -> PackedInt32Array:
+	var out := PackedInt32Array()
+	for tile in empty_tiles():
+		if not web_blocks_summon(tile):
+			out.append(tile)
+	return out
+
+
+## Counts tile stuns and webs down and drops the expired ones.
+func tick_tile_effects(delta: float) -> void:
+	for tile: int in tile_stuns.keys():
+		tile_stuns[tile] = float(tile_stuns[tile]) - delta
+		if float(tile_stuns[tile]) <= 0.0:
+			tile_stuns.erase(tile)
+	for tile: int in webs.keys():
+		var web := webs[tile] as Dictionary
+		web["remaining"] = float(web["remaining"]) - delta
+		if float(web["remaining"]) <= 0.0:
+			webs.erase(tile)
