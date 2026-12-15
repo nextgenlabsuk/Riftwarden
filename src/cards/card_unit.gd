@@ -12,6 +12,8 @@ var card: Dictionary = {}
 var tile_index: int = -1
 var merge_rank: int = 1
 var power_level: int = 1
+## Out-of-match collection level (CardProgression); fixed for the match.
+var card_level: int = 1
 var stats: CardStats
 var ability: Dictionary = {}
 var ability_params: Dictionary = {}
@@ -72,7 +74,7 @@ func ability_number(key: String, fallback: float = 0.0) -> float:
 ## Replaces stats after a power level change, keeping all combat state.
 func set_power_level(level: int) -> void:
 	power_level = clampi(level, CardStats.MIN_POWER_LEVEL, CardStats.MAX_POWER_LEVEL)
-	stats = CardStats.from_card(card, merge_rank, power_level)
+	stats = CardStats.from_card(card, merge_rank, power_level, card_level)
 
 
 # --- Buffs -------------------------------------------------------------------

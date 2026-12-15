@@ -161,3 +161,13 @@ static func bar(value: float, max_value: float, color: Color = GOLD) -> Progress
 	progress.custom_minimum_size.y = 14
 	progress.add_theme_stylebox_override("fill", bar_style(color))
 	return progress
+
+
+## 12345 -> "12,345".
+static func thousands(value: int) -> String:
+	var text := str(absi(value))
+	var out := ""
+	while text.length() > 3:
+		out = "," + text.right(3) + out
+		text = text.left(text.length() - 3)
+	return ("-" if value < 0 else "") + text + out

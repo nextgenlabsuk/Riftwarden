@@ -19,6 +19,13 @@ var highlighted: bool = false:
 ## Optional text drawn in a gold tag at the top (for example "Rank 1" or a
 ## deck slot number).
 var tag: String = ""
+## Collection level shown as a "Lv N" pill; 0 hides it.
+var level: int = 0
+## Spare copies and copies needed for the next level; needed 0 means max.
+var copies: int = 0
+var needed: int = 0
+## True when the level up is affordable now (copies and gold).
+var upgradable: bool = false
 var _pulse: float = 0.0
 
 
@@ -33,6 +40,16 @@ func setup(card_data: Dictionary, tile_size: Vector2 = Vector2(150, 200)) -> Car
 	add_child(emblem)
 	resized.connect(_layout)
 	_layout()
+	return self
+
+
+## Shows the level pill and the copies bar ("12/20") instead of the rarity strip.
+func set_level(card_level: int, spare: int, to_next: int, can_upgrade: bool = false) -> CardTile:
+	level = card_level
+	copies = spare
+	needed = to_next
+	upgradable = can_upgrade
+	queue_redraw()
 	return self
 
 
@@ -99,7 +116,10 @@ func _draw() -> void:
 	draw_string(font, center + Vector2(-mono_width * 0.5, mono_size * 0.35), monogram,
 		HORIZONTAL_ALIGNMENT_LEFT, -1, mono_size, Color(1, 1, 1, 0.92))
 
-	# Name and rarity strip.
+	# Name and rarity strip (skipped on tiny tiles, where they can't fit).
+	if size.x < 90.0:
+		_draw_overlays(font, rect, inner, portrait)
+		return
 	var name_size := MenuTheme.FONT_SMALL if size.x >= 130 else 13
 	var card_name := str(card.get("name", ""))
 	while name_size > 10 and font.get_string_size(card_name, HORIZONTAL_ALIGNMENT_LEFT, -1, name_size).x > inner.size.x - 8:
@@ -107,11 +127,25 @@ func _draw() -> void:
 	var name_y := portrait.end.y + name_size + 6
 	draw_string(font, Vector2(inner.position.x, name_y), str(card.get("name", "")),
 		HORIZONTAL_ALIGNMENT_CENTER, inner.size.x, name_size, MenuTheme.TEXT)
-	var strip := Rect2(inner.position.x + 10, inner.end.y - 14, inner.size.x - 20, 6)
-	_rounded(strip, rarity_color, 3.0)
-	draw_string(font, Vector2(inner.position.x, strip.position.y - 4), rarity.to_upper(),
-		HORIZONTAL_ALIGNMENT_CENTER, inner.size.x, 11, Color(rarity_color.lightened(0.3), 0.9))
+	if level > 0 and not locked:
+		_draw_progress(font, inner, rarity_color)
+	else:
+		var strip := Rect2(inner.position.x + 10, inner.end.y - 14, inner.size.x - 20, 6)
+		_rounded(strip, rarity_color, 3.0)
+		draw_string(font, Vector2(inner.position.x, strip.position.y - 4), rarity.to_upper(),
+			HORIZONTAL_ALIGNMENT_CENTER, inner.size.x, 11, Color(rarity_color.lightened(0.3), 0.9))
+	if level > 0 and not locked:
+		var lv := "Lv %d" % level
+		var lv_size := 14 if size.x >= 120 else 12
+		var lv_width := font.get_string_size(lv, HORIZONTAL_ALIGNMENT_LEFT, -1, lv_size).x + 14
+		var lv_rect := Rect2(Vector2(portrait.position.x + 2, portrait.end.y - 24), Vector2(lv_width, 22))
+		_rounded(lv_rect, Color(rarity_color.darkened(0.55), 0.95), 8.0)
+		draw_string(font, lv_rect.position + Vector2(7, 16), lv, HORIZONTAL_ALIGNMENT_LEFT, -1, lv_size, Color.WHITE)
 
+	_draw_overlays(font, rect, inner, portrait)
+
+
+func _draw_overlays(font: Font, rect: Rect2, inner: Rect2, portrait: Rect2) -> void:
 	if not tag.is_empty():
 		var tag_width := font.get_string_size(tag, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x + 14
 		var tag_rect := Rect2(inner.position + Vector2(6, 6), Vector2(tag_width, 20))
@@ -123,6 +157,28 @@ func _draw() -> void:
 		var pill := Rect2(size.x * 0.5 - 38, portrait.get_center().y - 13, 76, 26)
 		_rounded(pill, Color(0.05, 0.05, 0.07, 0.95), 13.0)
 		draw_string(font, Vector2(pill.position.x, pill.position.y + 18), "LOCKED", HORIZONTAL_ALIGNMENT_CENTER, pill.size.x, 13, MenuTheme.TEXT_DIM)
+
+
+## Copies bar along the bottom: "12/20", green with an arrow when the level up
+## is affordable, "MAX" at the cap.
+func _draw_progress(font: Font, inner: Rect2, rarity_color: Color) -> void:
+	var bar := Rect2(inner.position.x + 8, inner.end.y - 22, inner.size.x - 16, 16)
+	_rounded(bar, Color(0, 0, 0, 0.55), 6.0)
+	var ratio := 1.0 if needed <= 0 else clampf(float(copies) / needed, 0.0, 1.0)
+	var fill_color := MenuTheme.GOOD if upgradable else (MenuTheme.GOLD if needed > 0 else rarity_color)
+	if ratio > 0.0:
+		_rounded(Rect2(bar.position, Vector2(maxf(bar.size.x * ratio, 10.0), bar.size.y)), fill_color.darkened(0.15), 6.0)
+	var text := "MAX" if needed <= 0 else "%d/%d" % [copies, needed]
+	var text_size := 12
+	draw_string_outline(font, Vector2(bar.position.x, bar.position.y + 12.5), text, HORIZONTAL_ALIGNMENT_CENTER,
+		bar.size.x, text_size, 3, Color(0, 0, 0, 0.7))
+	draw_string(font, Vector2(bar.position.x, bar.position.y + 12.5), text, HORIZONTAL_ALIGNMENT_CENTER,
+		bar.size.x, text_size, Color.WHITE)
+	if upgradable:
+		# Up arrow at the bar's left end.
+		var a := bar.position + Vector2(9, 3)
+		draw_colored_polygon(PackedVector2Array([a, a + Vector2(6, 6), a + Vector2(-6, 6)]), Color.WHITE)
+		draw_rect(Rect2(a + Vector2(-2, 6), Vector2(4, 5)), Color.WHITE)
 
 
 func _rounded(rect: Rect2, color: Color, radius: float) -> void:

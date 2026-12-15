@@ -4,7 +4,7 @@ extends Control
 ## Drawn with shapes instead of font symbols, which the web build's font
 ## doesn't include.
 
-const KINDS: Array[String] = ["trophy", "gold", "gem", "gear", "battle", "deck", "shop", "quests", "events", "close", "bullet"]
+const KINDS: Array[String] = ["trophy", "gold", "gem", "gear", "battle", "deck", "shop", "quests", "events", "clan", "chest", "card", "lock", "close", "bullet"]
 
 var kind: String = "gold"
 var color: Color = Color.WHITE
@@ -67,6 +67,23 @@ func _draw() -> void:
 				var radius := r if i % 2 == 0 else r * 0.42
 				star.append(c + Vector2.from_angle(-PI * 0.5 + TAU * i / 10.0) * radius)
 			draw_colored_polygon(star, color)
+		"clan":
+			# A pennant shield.
+			_poly([c + Vector2(-r * 0.75, -r * 0.85), c + Vector2(r * 0.75, -r * 0.85), c + Vector2(r * 0.75, r * 0.1),
+				c + Vector2(0, r * 0.95), c + Vector2(-r * 0.75, r * 0.1)])
+			_poly([c + Vector2(-r * 0.2, -r * 0.55), c + Vector2(r * 0.2, -r * 0.55), c + Vector2(r * 0.2, r * 0.15),
+				c + Vector2(0, r * 0.45), c + Vector2(-r * 0.2, r * 0.15)], MenuTheme.PANEL_DARK)
+		"chest":
+			draw_rect(Rect2(c + Vector2(-r * 0.85, -r * 0.1), Vector2(r * 1.7, r * 0.9)), color.darkened(0.2))
+			draw_rect(Rect2(c + Vector2(-r * 0.85, -r * 0.7), Vector2(r * 1.7, r * 0.55)), color)
+			draw_rect(Rect2(c + Vector2(-r * 0.85, -r * 0.18), Vector2(r * 1.7, r * 0.14)), MenuTheme.PANEL_DARK)
+			draw_rect(Rect2(c + Vector2(-r * 0.16, -r * 0.3), Vector2(r * 0.32, r * 0.4)), color.lightened(0.5))
+		"card":
+			draw_rect(Rect2(c + Vector2(-r * 0.6, -r * 0.85), Vector2(r * 1.2, r * 1.7)), color)
+			draw_rect(Rect2(c + Vector2(-r * 0.42, -r * 0.65), Vector2(r * 0.84, r * 0.8)), color.darkened(0.4))
+		"lock":
+			draw_arc(c + Vector2(0, -r * 0.2), r * 0.42, PI, TAU, 12, color, maxf(r * 0.18, 1.5))
+			draw_rect(Rect2(c + Vector2(-r * 0.65, -r * 0.2), Vector2(r * 1.3, r * 1.0)), color)
 		"close":
 			draw_line(c + Vector2(-r * 0.6, -r * 0.6), c + Vector2(r * 0.6, r * 0.6), color, maxf(r * 0.2, 2.0))
 			draw_line(c + Vector2(r * 0.6, -r * 0.6), c + Vector2(-r * 0.6, r * 0.6), color, maxf(r * 0.2, 2.0))
