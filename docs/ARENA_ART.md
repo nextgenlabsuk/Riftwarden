@@ -34,3 +34,28 @@ The board is 3D, so its skins are material textures, not StyleBoxTextures.
   (CardVfx).
 - **Painted portraits and figures:** only if you want hand-drawn characters.
   That would need production art in `assets/production/`.
+
+## Unit sprite sheets (8 directions)
+
+`assets/cards/sprites/<card_id>.png` holds one sheet per card, rendered by
+`tools/render_sprite_sheets.gd` from the same procedural UnitRig figures used in
+battle (all original art, nothing third-party).
+
+- 256×256 frames, transparent background, rendered at 2× with 8× MSAA and
+  Lanczos-downscaled. Surfaces get a fine grain texture for the sprites only.
+- Columns (facing): down, down_right, right, up_right, up, up_left, left, down_left.
+- Rows: 4 idle frames (loop, 4 fps), then 4 attack frames (windup, strike,
+  follow-through, recover; 12 fps).
+- One fixed orthographic camera per card (30° down), so the feet stay on the
+  same pixel in every frame. That pixel is the card's `pivot` in
+  `assets/cards/sprites/sprite_sheets.json`.
+- `CardSpriteSheet.frames(card_id)` builds a `SpriteFrames` with animations
+  `idle_<facing>` / `attack_<facing>`; `CardSpriteSheet.facing_for(dir)` maps a
+  screen direction to a facing.
+- The sheets (~36 MB) are left out of the web export until the game uses them
+  (`exclude_filter` in export_presets.cfg).
+
+Re-render after changing a figure (needs a display, not `--headless`):
+
+    xvfb-run -a godot --path . --rendering-method gl_compatibility \
+      -s res://tools/render_sprite_sheets.gd [-- --only=<card_id>]
