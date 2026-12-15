@@ -64,3 +64,20 @@ Re-render after changing a figure (needs a display, not `--headless`):
 
     xvfb-run -a godot --path . --rendering-method gl_compatibility \
       -s res://tools/render_sprite_sheets.gd [-- --only=<card_id>]
+
+## Painted unit art (generated)
+
+Painted units come from an image generator using the prompts in the art style
+guide (Claude Doc "Riftwarden unit art: style guide, prompts and Godot sprite
+pipeline"). To bring them in:
+
+1. Save each painting as `assets/units/source/<card_id>.png` (or jpg/webp):
+   facing right, three-quarter view, whole body, flat background (pure green
+   #00FF00 is best; green characters stay solid because the key uses "green
+   excess", not plain colour distance).
+2. Run `godot --headless --path . -s res://tools/import_unit_art.gd`
+   (`-- --only=<card_id>` for one).
+3. You get `assets/units/<card_id>.png` (512 master) and `<card_id>_256.png`:
+   transparent, centred, 360 px tall in the master, feet on y = 448 (224 at 256).
+4. Load with `UnitArt.texture(card_id)`; `UnitArt.feet_offset(size)` puts a
+   Sprite2D's origin at the feet. Missing art returns null (procedural fallback).
