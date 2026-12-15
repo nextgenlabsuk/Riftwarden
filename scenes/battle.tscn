@@ -11,6 +11,7 @@
 [ext_resource type="Script" path="res://src/battle/debug_tools.gd" id="9_debug"]
 [ext_resource type="Resource" path="res://data/waves/shattered_crossing_waves.tres" id="10_waves"]
 [ext_resource type="Script" path="res://src/battle/combat_presenter.gd" id="11_combat"]
+[ext_resource type="Script" path="res://src/battle/effects_presenter.gd" id="12_effects"]
 
 [sub_resource type="ProceduralSkyMaterial" id="Sky_mat"]
 sky_top_color = Color(0.09, 0.08, 0.2, 1)
@@ -67,6 +68,9 @@ script = ExtResource("7_grid")
 
 [node name="CombatPresenter" type="Node3D" parent="."]
 script = ExtResource("11_combat")
+
+[node name="EffectsPresenter" type="Node3D" parent="."]
+script = ExtResource("12_effects")
 
 [node name="BattleHud" type="CanvasLayer" parent="."]
 script = ExtResource("8_hud")

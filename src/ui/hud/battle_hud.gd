@@ -10,6 +10,7 @@ extends CanvasLayer
 signal card_pressed(warden_id: StringName)
 signal battlefield_rect_changed(rect: Rect2)
 signal begin_wave_requested()
+signal ability_requested(unit_id: int)
 
 const SIDE_PANEL_WIDTH_LEFT: float = 290.0
 const SIDE_PANEL_WIDTH_RIGHT: float = 350.0
@@ -42,6 +43,14 @@ func setup(state: BattleState, flow: PlacementFlow, layout: BattlefieldLayout, w
 		status_panel.set_core_health(health, _state.config.rift_core_max_health))
 	_state.phase_changed.connect(_on_phase_changed)
 	status_panel.begin_pressed.connect(func() -> void: begin_wave_requested.emit())
+	info_panel.ability_pressed.connect(func() -> void:
+		if _flow.mode == PlacementFlow.Mode.UNIT_SELECTED:
+			ability_requested.emit(_flow.selected_unit_id))
+	_state.core_shield_changed.connect(func(shield: float, _capacity: float) -> void:
+		status_panel.set_core_shield(shield))
+	_state.core_healed.connect(func(health: int, _amount: int) -> void:
+		status_panel.set_core_health(health, _state.config.rift_core_max_health))
+	status_panel.set_core_shield(_state.shield_total())
 	refresh_waves()
 	_flow.selection_changed.connect(refresh_selection)
 	energy_meter.set_energy(_state.economy.current, _state.economy.cap, false)
@@ -63,6 +72,15 @@ func refresh_waves() -> void:
 	status_panel.set_waves(_waves.wave_number, _waves.wave_count(), countdown, _waves.phase == WaveRunner.Phase.PREPARING)
 
 
+## Updates the selected Warden's ability charge (called every frame).
+func refresh_ability() -> void:
+	if _flow.mode != PlacementFlow.Mode.UNIT_SELECTED:
+		return
+	var unit := _state.get_unit(_flow.selected_unit_id)
+	if unit != null:
+		info_panel.show_charge(unit.charge(), unit.is_ability_ready())
+
+
 func show_toast(text: String) -> void:
 	if not text.is_empty():
 		toast.show_message(text)
@@ -79,6 +97,7 @@ func refresh_selection() -> void:
 		PlacementFlow.Mode.UNIT_SELECTED:
 			status = "ON THE FIELD"
 	info_panel.show_definition(_flow.get_focused_definition(), status)
+	refresh_ability()
 
 
 func _build(layout: BattlefieldLayout) -> void:

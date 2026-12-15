@@ -12,6 +12,10 @@ run/main_scene="res://scenes/battle.tscn"
 config/features=PackedStringArray("4.7", "Mobile")
 config/icon="res://icon.svg"
 
+[autoload]
+
+AudioService="*res://src/audio/audio_service.gd"
+
 [debug]
 
 gdscript/warnings/untyped_declaration=1
