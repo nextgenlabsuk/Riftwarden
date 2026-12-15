@@ -28,121 +28,121 @@
 		"ig_tinkerer_pip": {
 			"pivot": [
 				128,
-				202
+				214
 			]
 		},
 		"ig_bellows_brute": {
 			"pivot": [
-				128,
-				218
+				129,
+				224
 			]
 		},
 		"ig_coil_weaver": {
 			"pivot": [
 				128,
-				227
+				221
 			]
 		},
 		"ig_clockwork_sentinel": {
-			"pivot": [
-				129,
-				193
-			]
-		},
-		"ig_aether_dreadnought": {
-			"pivot": [
-				128,
-				191
-			]
-		},
-		"vw_sporeling": {
-			"pivot": [
-				129,
-				231
-			]
-		},
-		"vw_bramble_hound": {
-			"pivot": [
-				128,
-				174
-			]
-		},
-		"vw_mycelium_sage": {
-			"pivot": [
-				128,
-				215
-			]
-		},
-		"vw_thornback_pangolin": {
-			"pivot": [
-				128,
-				178
-			]
-		},
-		"vw_sylvan_archdruid": {
-			"pivot": [
-				128,
-				219
-			]
-		},
-		"ac_bellringer": {
-			"pivot": [
-				129,
-				193
-			]
-		},
-		"ac_hex_scribe": {
-			"pivot": [
-				129,
-				217
-			]
-		},
-		"ac_hollow_cantor": {
-			"pivot": [
-				129,
-				214
-			]
-		},
-		"ac_rift_shepherd": {
-			"pivot": [
-				128,
-				212
-			]
-		},
-		"ac_vespers_sovereign": {
-			"pivot": [
-				129,
-				214
-			]
-		},
-		"sf_censer_bearer": {
 			"pivot": [
 				128,
 				195
 			]
 		},
+		"ig_aether_dreadnought": {
+			"pivot": [
+				130,
+				188
+			]
+		},
+		"vw_sporeling": {
+			"pivot": [
+				128,
+				225
+			]
+		},
+		"vw_bramble_hound": {
+			"pivot": [
+				129,
+				172
+			]
+		},
+		"vw_mycelium_sage": {
+			"pivot": [
+				128,
+				221
+			]
+		},
+		"vw_thornback_pangolin": {
+			"pivot": [
+				128,
+				172
+			]
+		},
+		"vw_sylvan_archdruid": {
+			"pivot": [
+				129,
+				226
+			]
+		},
+		"ac_bellringer": {
+			"pivot": [
+				128,
+				204
+			]
+		},
+		"ac_hex_scribe": {
+			"pivot": [
+				129,
+				224
+			]
+		},
+		"ac_hollow_cantor": {
+			"pivot": [
+				129,
+				222
+			]
+		},
+		"ac_rift_shepherd": {
+			"pivot": [
+				129,
+				219
+			]
+		},
+		"ac_vespers_sovereign": {
+			"pivot": [
+				128,
+				214
+			]
+		},
+		"sf_censer_bearer": {
+			"pivot": [
+				129,
+				205
+			]
+		},
 		"sf_dawn_lancer": {
 			"pivot": [
 				128,
-				188
+				187
 			]
 		},
 		"sf_aegis_warden": {
 			"pivot": [
 				128,
-				224
+				221
 			]
 		},
 		"sf_solar_cartographer": {
 			"pivot": [
 				128,
-				220
+				226
 			]
 		},
 		"sf_dawnbringer_seraph": {
 			"pivot": [
 				128,
-				217
+				212
 			]
 		}
 	}
