@@ -42,7 +42,12 @@ The board is 3D, so its skins are material textures, not StyleBoxTextures.
 battle (all original art, nothing third-party).
 
 - 256×256 frames, transparent background, rendered at 2× with 8× MSAA and
-  Lanczos-downscaled. Surfaces get a fine grain texture for the sprites only.
+  Lanczos-downscaled.
+- Look: stylised 2D casual-fantasy painting, for the sprites only.
+  `src/vfx/painted_toon.gdshader` gives hard light bands with violet-shifted
+  shadows, a painted highlight, a warm rim and a soft top-to-bottom gradient.
+  The figures also get a thick warm-dark outline and a soft contact shadow,
+  under one warm key light from a low 20° camera.
 - Columns (facing): down, down_right, right, up_right, up, up_left, left, down_left.
 - Rows: 4 idle frames (loop, 4 fps), then 4 attack frames (windup, strike,
   follow-through, recover; 12 fps).
@@ -52,7 +57,7 @@ battle (all original art, nothing third-party).
 - `CardSpriteSheet.frames(card_id)` builds a `SpriteFrames` with animations
   `idle_<facing>` / `attack_<facing>`; `CardSpriteSheet.facing_for(dir)` maps a
   screen direction to a facing.
-- The sheets (~36 MB) are left out of the web export until the game uses them
+- The sheets (~25 MB) are left out of the web export until the game uses them
   (`exclude_filter` in export_presets.cfg).
 
 Re-render after changing a figure (needs a display, not `--headless`):
