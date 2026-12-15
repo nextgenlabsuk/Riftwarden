@@ -292,6 +292,8 @@ func _stylise(node: Node) -> void:
 	var material := mesh.material_override as StandardMaterial3D
 	if material == null or material.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED:
 		return
+	if material.next_pass != null:
+		return  # shared by several parts and already styled
 	material.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON
 	material.specular_mode = BaseMaterial3D.SPECULAR_TOON
 	material.rim_enabled = true
@@ -300,8 +302,7 @@ func _stylise(node: Node) -> void:
 	material.metallic = minf(material.metallic, 0.35)
 	var c := material.albedo_color
 	material.albedo_color = Color.from_hsv(c.h, clampf(c.s * SATURATION_BOOST, 0.0, 1.0), clampf(c.v * 1.06, 0.0, 1.0), c.a)
-	if material.next_pass == null:
-		material.next_pass = outline_material()
+	material.next_pass = outline_material()
 
 
 static func outline_material() -> StandardMaterial3D:
@@ -391,32 +392,48 @@ func _torus(inner: float, outer: float, at: Vector3, material: Material, parent:
 
 
 ## A head with two dark eyes and a glint, facing +Z.
-func _head(radius: float, at: Vector3, color: Color, parent: Node3D, eye_color: Color = Color(0.08, 0.06, 0.05)) -> Node3D:
+func _head(radius: float, at: Vector3, color: Color, parent: Node3D, eye_color: Color = Color(0.3, 0.2, 0.12), mood: String = "calm") -> Node3D:
 	var head := _pivot("head", at, parent)
 	_sphere(radius, Vector3.ZERO, _mat(color, 0.0, 0.7), head)
-	var eye := _mat(eye_color, 0.0, 0.3)
-	var shine := _mat(Color(1, 1, 1), 0.0, 0.2)
+	_face(head, radius, color, eye_color, mood)
+	_sphere(radius * 0.13, Vector3(0, -radius * 0.12, radius * 0.95), _mat(color.darkened(0.06), 0.0, 0.7), head, Vector3(1.0, 0.85, 0.8))  # nose
 	for side: float in [-1.0, 1.0]:
-		var at_eye := Vector3(side * radius * 0.38, radius * 0.08, radius * 0.86)
-		_sphere(radius * 0.21, at_eye, eye, head, Vector3(1.0, 1.3, 0.6))
-		_sphere(radius * 0.08, at_eye + Vector3(radius * 0.06, radius * 0.1, radius * 0.1), shine, head)
+		_sphere(radius * 0.13, Vector3(side * radius * 0.55, -radius * 0.22, radius * 0.78), _mat(Color(0.95, 0.55, 0.5), 0.0, 0.8), head, Vector3(1.0, 0.6, 0.3))  # blush
 	return head
 
 
-func _arm(at: Vector3, parent: Node3D, color: Color, length: float = 0.42) -> Node3D:
+func _arm(at: Vector3, parent: Node3D, color: Color, length: float = 0.42, skin: Color = Color(0.96, 0.78, 0.62)) -> Node3D:
 	var arm := _pivot("arm", at, parent)
-	_cyl(0.07, 0.08, length, Vector3(0, -length * 0.5, 0), _mat(color), arm)
-	_sphere(0.09, Vector3(0, -length, 0), _mat(color.lightened(0.15)), arm)
+	_sphere(0.1, Vector3.ZERO, _mat(color), arm)  # shoulder
+	_cyl(0.075, 0.1, length, Vector3(0, -length * 0.5, 0), _mat(color), arm)  # sleeve
+	_torus(0.06, 0.1, Vector3(0, -length + 0.03, 0), _mat(color.darkened(0.25), 0.3, 0.5), arm)  # cuff
+	_sphere(0.085, Vector3(0, -length - 0.04, 0.01), _mat(skin, 0.0, 0.7), arm, Vector3(1.0, 1.1, 0.9))  # hand
 	return arm
 
 
 func _robe(parent: Node3D, color: Color, trim: Color, height: float = 0.95, radius: float = 0.44) -> void:
-	_cyl(radius * 0.45, radius, height, Vector3(0, height * 0.5 + 0.02, 0), _mat(color, 0.05, 0.75), parent)
-	_torus(radius - 0.06, radius + 0.03, Vector3(0, 0.06, 0), _mat(trim, 0.6, 0.35), parent)
+	var cloth := _mat(color, 0.05, 0.75)
+	var trim_mat := _mat(trim, 0.6, 0.35)
+	_cyl(radius * 0.5, radius, height, Vector3(0, height * 0.5 + 0.02, 0), cloth, parent)
+	_box(Vector3(radius * 0.55, height * 0.8, 0.04), Vector3(0, height * 0.42, radius * 0.72), _mat(color.darkened(0.25), 0.05, 0.75), parent, Vector3(0.32, 0, 0))  # front panel
+	_torus(radius - 0.06, radius + 0.03, Vector3(0, 0.06, 0), trim_mat, parent)  # hem
+	_torus(radius * 0.52, radius * 0.64, Vector3(0, height * 0.6, 0), _mat(trim.darkened(0.15), 0.3, 0.5), parent)  # sash
+	_sphere(0.05, Vector3(0, height * 0.6, radius * 0.6), trim_mat, parent, Vector3(1.0, 1.0, 0.6))  # sash clasp
+	_cyl(radius * 0.5, radius * 0.62, 0.1, Vector3(0, height - 0.02, 0), trim_mat, parent)  # collar
+	for side: float in [-1.0, 1.0]:
+		_sphere(0.09, Vector3(side * 0.13, 0.05, radius * 0.82), _mat(Color(0.33, 0.21, 0.13), 0.0, 0.5), parent, Vector3(0.9, 0.6, 1.3))  # boots
+	# Shoulders and a resting off-hand, so robed figures read as people, not cones.
+	_sphere(radius * 0.62, Vector3(0, height - 0.1, 0), cloth, parent, Vector3(1.25, 0.55, 0.9))
+	var off := _pivot("arm_l", Vector3(-radius * 0.72, height - 0.12, 0.03), parent)
+	_cyl(0.075, 0.11, 0.36, Vector3(-0.02, -0.17, 0.04), cloth, off, Vector3(0.25, 0, -0.12))
+	_torus(0.07, 0.11, Vector3(-0.04, -0.34, 0.09), trim_mat, off, Vector3(0.25, 0, -0.12))
+	_sphere(0.075, Vector3(-0.04, -0.4, 0.11), _mat(Color(0.96, 0.78, 0.62), 0.0, 0.7), off)
 
 
 func _hood(head: Node3D, radius: float, color: Color) -> void:
 	_sphere(radius * 1.12, Vector3(0, radius * 0.12, -radius * 0.18), _mat(color, 0.05, 0.8), head, Vector3(1.0, 1.05, 0.95))
+	_torus(radius * 0.85, radius * 1.08, Vector3(0, radius * 0.1, radius * 0.45), _mat(color.darkened(0.2), 0.05, 0.8), head, Vector3(PI / 2 - 0.2, 0, 0))  # hood rim
+	_cyl(0.0, radius * 0.4, radius * 0.9, Vector3(0, radius * 0.6, -radius * 0.95), _mat(color, 0.05, 0.8), head, Vector3(-1.1, 0, 0))  # hood tip
 
 
 func _halo(at: Vector3, parent: Node3D, color: Color, radius: float = 0.28) -> void:
@@ -490,101 +507,265 @@ func _make_smoke(at: Vector3, parent: Node3D, color: Color) -> void:
 
 ## Tinkerer Pip: a goggled gnome tinkerer tapping with a wrench-hammer.
 func _build_gnome(body: Node3D) -> void:
-	_sphere(0.36, Vector3(0, 0.42, 0), _mat(_primary, 0.15, 0.6), body, Vector3(1.0, 0.95, 0.9))
-	_box(Vector3(0.42, 0.22, 0.06), Vector3(0, 0.38, 0.32), _mat(_secondary, 0.0, 0.8), body)  # apron
-	var head := _head(0.3, Vector3(0, 0.98, 0), Color(0.98, 0.8, 0.65), body)
-	_cyl(0.0, 0.26, 0.42, Vector3(0, 0.3, -0.03), _mat(_secondary.darkened(0.2)), head, Vector3(-0.25, 0, 0))  # pointed cap
-	_torus(0.06, 0.1, Vector3(-0.11, 0.12, 0.26), _mat(_accent, 0.8, 0.25), head, Vector3(PI / 2, 0, 0))  # goggles
-	_torus(0.06, 0.1, Vector3(0.11, 0.12, 0.26), _mat(_accent, 0.8, 0.25), head, Vector3(PI / 2, 0, 0))
-	var arm := _arm(Vector3(0.36, 0.6, 0.05), body, _primary)
-	_cyl(0.03, 0.03, 0.34, Vector3(0, -0.5, 0.12), _mat(Color(0.5, 0.35, 0.2)), arm, Vector3(PI / 2, 0, 0))
-	_box(Vector3(0.12, 0.1, 0.2), Vector3(0, -0.5, 0.3), _mat(Color(0.7, 0.72, 0.78), 0.9, 0.3), arm)  # hammer head
-	_make_sparks(Vector3(0.4, 0.2, 0.45), body, Color(1.0, 0.8, 0.35))
-	_box(Vector3(0.22, 0.12, 0.16), Vector3(0.4, 0.1, 0.42), _mat(Color(0.3, 0.3, 0.34), 0.8, 0.35), body)  # anvil
-	_muzzle.position = Vector3(0.35, 0.9, 0.3)
+	# Tinkerer Pip, detailed pass (docs/ART_STYLE): a wiry goblin mechanic,
+	# goggles up, leather vest over a work shirt, tool belt, big brass wrench.
+	var skin := Color(0.47, 0.7, 0.27)
+	var leather := Color(0.55, 0.32, 0.17)
+	var shirt := Color(0.93, 0.84, 0.62)
+	var trousers := Color(0.3, 0.33, 0.4)
+	var boot := Color(0.33, 0.2, 0.12)
+	var brass := Color(0.92, 0.68, 0.24)
+	var steel := Color(0.68, 0.72, 0.8)
+	# Boots and legs.
+	for side: float in [-1.0, 1.0]:
+		_sphere(0.1, Vector3(side * 0.11, 0.07, 0.04), _mat(boot, 0.0, 0.5), body, Vector3(1.0, 0.75, 1.45))
+		_cyl(0.075, 0.085, 0.22, Vector3(side * 0.1, 0.22, 0), _mat(trousers), body)
+		_torus(0.07, 0.1, Vector3(side * 0.1, 0.14, 0), _mat(boot.lightened(0.1)), body)  # boot cuff
+	# Torso: shirt, leather vest panels, belt, buckle, pouch, shoulder pad.
+	_sphere(0.25, Vector3(0, 0.5, 0), _mat(shirt), body, Vector3(1.0, 1.1, 0.82))
+	for side: float in [-1.0, 1.0]:
+		_box(Vector3(0.15, 0.36, 0.07), Vector3(side * 0.12, 0.52, 0.17), _mat(leather, 0.0, 0.55), body, Vector3(0, side * 0.35, 0))
+		_sphere(0.022, Vector3(side * 0.06, 0.6, 0.215), _mat(brass, 0.8, 0.3), body)  # vest studs
+		_sphere(0.022, Vector3(side * 0.06, 0.48, 0.215), _mat(brass, 0.8, 0.3), body)
+	_torus(0.22, 0.27, Vector3(0, 0.34, 0), _mat(leather.darkened(0.25), 0.0, 0.5), body, Vector3.ZERO)  # belt
+	_box(Vector3(0.1, 0.08, 0.04), Vector3(0, 0.34, 0.25), _mat(brass, 0.85, 0.25), body)  # buckle
+	_box(Vector3(0.11, 0.12, 0.08), Vector3(-0.24, 0.3, 0.08), _mat(leather, 0.0, 0.6), body, Vector3(0, -0.6, 0))  # pouch
+	_cyl(0.015, 0.015, 0.14, Vector3(-0.27, 0.36, -0.06), _mat(steel, 0.9, 0.3), body, Vector3(0.3, 0, 0.2))  # screwdriver
+	_sphere(0.12, Vector3(-0.25, 0.7, 0), _mat(trousers.lightened(0.1), 0.7, 0.35), body, Vector3(1.1, 0.55, 1.0))  # shoulder pad
+	for i in 3:
+		_sphere(0.018, Vector3(-0.27 + i * 0.03, 0.75, 0.08), _mat(brass, 0.85, 0.25), body)  # rivets
+	# Head: big ears, long nose, grin, brows, goggles up, hair tufts.
+	var head := _pivot("head", Vector3(0, 0.95, 0.02), body)
+	_sphere(0.26, Vector3.ZERO, _mat(skin, 0.0, 0.7), head, Vector3(1.05, 0.95, 0.95))
+	for side: float in [-1.0, 1.0]:
+		var ear := _pivot("ear_" + ("l" if side < 0 else "r"), Vector3(side * 0.22, 0.04, -0.02), head)
+		_cyl(0.0, 0.09, 0.38, Vector3(side * 0.17, 0.05, 0), _mat(skin, 0.0, 0.7), ear, Vector3(0, 0, -side * 1.25))
+		_cyl(0.0, 0.05, 0.26, Vector3(side * 0.15, 0.045, 0.03), _mat(Color(0.95, 0.6, 0.55), 0.0, 0.7), ear, Vector3(0, 0, -side * 1.25))
+	_face(head, 0.26, skin, Color(0.85, 0.55, 0.12), "grin")
+	_sphere(0.07, Vector3(0, -0.02, 0.27), _mat(skin.darkened(0.08), 0.0, 0.7), head, Vector3(0.9, 0.8, 1.5))  # nose
+	for side: float in [-1.0, 1.0]:
+		_torus(0.055, 0.085, Vector3(side * 0.09, 0.2, 0.2), _mat(brass, 0.85, 0.25), head, Vector3(PI / 2 - 0.5, 0, 0))
+		_sphere(0.058, Vector3(side * 0.09, 0.2, 0.2), _mat(Color(0.45, 0.85, 1.0), 0.2, 0.15), head, Vector3(1.0, 1.0, 0.45))
+	for i in 3:
+		_cyl(0.0, 0.035, 0.14, Vector3(-0.06 + i * 0.06, 0.27, -0.06), _mat(Color(0.25, 0.15, 0.1)), head, Vector3(-0.4, 0, (i - 1) * 0.35))
+	# Wrench arm (posable "arm"): sleeve, glove, big brass wrench over the shoulder.
+	var arm := _pivot("arm", Vector3(0.27, 0.68, 0.02), body)
+	_cyl(0.06, 0.07, 0.3, Vector3(0, -0.15, 0), _mat(shirt), arm)
+	_sphere(0.085, Vector3(0, -0.32, 0.02), _mat(skin, 0.0, 0.7), arm)
+	var wrench := _pivot("prop", Vector3(0, -0.32, 0.04), arm)
+	_cyl(0.05, 0.055, 0.62, Vector3(0, 0.22, 0), _mat(steel.darkened(0.25), 0.9, 0.3), wrench, Vector3(0, 0, -0.35))
+	_torus(0.06, 0.12, Vector3(0.18, 0.5, 0), _mat(brass, 0.9, 0.25), wrench, Vector3(PI / 2, 0, -0.35))
+	_box(Vector3(0.09, 0.06, 0.06), Vector3(0.23, 0.6, 0), _mat(brass, 0.9, 0.25), wrench, Vector3(0, 0, -0.35))
+	_cyl(0.045, 0.045, 0.14, Vector3(-0.03, -0.06, 0), _mat(leather), wrench, Vector3(0, 0, -0.35))  # grip
+	# Free arm resting on the belt.
+	var off := _pivot("arm_l", Vector3(-0.27, 0.66, 0.02), body)
+	_cyl(0.06, 0.07, 0.28, Vector3(0, -0.14, 0), _mat(shirt), off, Vector3(0, 0, -0.25))
+	_sphere(0.08, Vector3(-0.07, -0.29, 0.03), _mat(skin, 0.0, 0.7), off)
+	_make_sparks(Vector3(0.4, 0.9, 0.3), body, Color(1.0, 0.8, 0.35))
+	_muzzle.position = Vector3(0.35, 1.0, 0.3)
+
+
+## An expressive cartoon face on a head pivot: whites, coloured iris, pupil,
+## two highlights, brows and a mouth. mood: "grin", "calm", "fierce".
+func _face(head: Node3D, radius: float, skin: Color, iris: Color, mood: String = "calm") -> void:
+	var white := _mat(Color(0.98, 0.97, 0.94), 0.0, 0.4)
+	var iris_mat := _mat(iris, 0.0, 0.35)
+	var pupil := _mat(Color(0.07, 0.05, 0.05), 0.0, 0.3)
+	var shine := _mat(Color(1, 1, 1), 0.0, 0.1)
+	var brow := _mat(skin.darkened(0.55), 0.0, 0.7)
+	for side: float in [-1.0, 1.0]:
+		var eye := Vector3(side * radius * 0.36, radius * 0.12, radius * 0.86)
+		_sphere(radius * 0.25, eye, white, head, Vector3(0.9, 1.15, 0.5))
+		_sphere(radius * 0.16, eye + Vector3(side * -0.01, -0.005, radius * 0.08), iris_mat, head, Vector3(0.9, 1.1, 0.4))
+		_sphere(radius * 0.085, eye + Vector3(side * -0.01, -0.005, radius * 0.12), pupil, head, Vector3(1.0, 1.1, 0.4))
+		_sphere(radius * 0.05, eye + Vector3(radius * 0.06, radius * 0.08, radius * 0.15), shine, head)
+		_sphere(radius * 0.025, eye + Vector3(-radius * 0.05, -radius * 0.06, radius * 0.15), shine, head)
+		var tilt := {"grin": 0.25, "fierce": 0.45, "calm": -0.08}.get(mood, 0.0) as float
+		_box(Vector3(radius * 0.34, radius * 0.07, radius * 0.08), eye + Vector3(0, radius * 0.32, 0.02), brow, head, Vector3(0, 0, side * tilt))
+	var mouth := _mat(Color(0.35, 0.08, 0.1), 0.0, 0.6)
+	match mood:
+		"grin":
+			_sphere(radius * 0.22, Vector3(radius * 0.08, -radius * 0.42, radius * 0.8), mouth, head, Vector3(1.4, 0.55, 0.5))
+			_box(Vector3(radius * 0.36, radius * 0.07, radius * 0.06), Vector3(radius * 0.08, -radius * 0.36, radius * 0.9), white, head)
+		"fierce":
+			_box(Vector3(radius * 0.32, radius * 0.06, radius * 0.06), Vector3(0, -radius * 0.42, radius * 0.88), mouth, head)
+		_:
+			_sphere(radius * 0.08, Vector3(0, -radius * 0.42, radius * 0.86), mouth, head, Vector3(1.6, 0.6, 0.5))
 
 
 ## Bellows Brute: a broad smith with a bellows pack and a smoking chimney.
 func _build_brute(body: Node3D) -> void:
-	_box(Vector3(0.82, 0.7, 0.55), Vector3(0, 0.55, 0), _mat(_primary, 0.1, 0.7), body)
-	_box(Vector3(0.6, 0.14, 0.5), Vector3(0, 0.22, 0.02), _mat(_secondary, 0.5, 0.45), body)  # belt
-	_head(0.22, Vector3(0, 1.05, 0.06), Color(0.85, 0.62, 0.48), body)
-	var back := _pivot("back", Vector3(0, 0.6, -0.36), body)
-	_box(Vector3(0.6, 0.5, 0.26), Vector3.ZERO, _mat(Color(0.45, 0.28, 0.18), 0.0, 0.85), back)  # bellows
+	# A furnace golem: round riveted iron belly, glowing grate, stubby legs,
+	# big mitt arm with a steam nozzle, bellows pack and a smoking chimney.
+	var iron := _mat(_secondary.lightened(0.05), 0.75, 0.4)
+	var copper := _mat(_primary, 0.6, 0.45)
+	for side: float in [-1.0, 1.0]:
+		_cyl(0.1, 0.12, 0.24, Vector3(side * 0.2, 0.14, 0), iron, body)
+		_sphere(0.14, Vector3(side * 0.2, 0.06, 0.06), copper, body, Vector3(1.0, 0.55, 1.3))  # feet
+	_sphere(0.46, Vector3(0, 0.62, 0), copper, body, Vector3(1.05, 0.92, 0.9))  # belly
+	_torus(0.4, 0.47, Vector3(0, 0.62, 0), iron, body)  # waist band
+	for i in 8:
+		var a := i * TAU / 8.0
+		_sphere(0.03, Vector3(sin(a) * 0.47, 0.62, cos(a) * 0.43), _mat(_accent.lightened(0.2), 0.9, 0.25), body)  # rivets
+	_box(Vector3(0.34, 0.18, 0.05), Vector3(0, 0.52, 0.4), iron, body)  # grate frame
+	_box(Vector3(0.28, 0.12, 0.04), Vector3(0, 0.52, 0.42), _glow_mat(_accent, 2.2), body)  # fire grate
 	for i in 3:
-		_box(Vector3(0.64, 0.04, 0.28), Vector3(0, -0.18 + i * 0.18, 0), _mat(_secondary, 0.6, 0.4), back)
-	_cyl(0.07, 0.09, 0.6, Vector3(0.2, 1.15, -0.4), _mat(_secondary, 0.7, 0.35), body)  # chimney
-	_make_smoke(Vector3(0.2, 1.5, -0.4), body, Color(0.5, 0.45, 0.42))
-	var arm := _arm(Vector3(0.48, 0.75, 0.08), body, _primary.lightened(0.1), 0.5)
-	_cyl(0.05, 0.14, 0.32, Vector3(0, -0.55, 0.12), _mat(_secondary, 0.8, 0.3), arm, Vector3(PI / 2, 0, 0))  # nozzle
-	_sphere(0.08, Vector3(0, -0.55, 0.3), _glow_mat(_accent, 1.2), arm)
-	_muzzle.position = Vector3(0.48, 0.25, 0.5)
+		_box(Vector3(0.025, 0.14, 0.03), Vector3(-0.08 + i * 0.08, 0.52, 0.44), iron, body)
+	var head := _pivot("head", Vector3(0, 1.05, 0.05), body)
+	_sphere(0.24, Vector3.ZERO, iron, head, Vector3(1.1, 0.85, 1.0))
+	for side: float in [-1.0, 1.0]:
+		_sphere(0.06, Vector3(side * 0.09, 0.02, 0.2), _glow_mat(_accent, 2.5), head, Vector3(1.2, 0.8, 0.5))  # eyes
+	_box(Vector3(0.3, 0.05, 0.06), Vector3(0, 0.1, 0.18), iron, head, Vector3(0.2, 0, 0))  # brow plate
+	_box(Vector3(0.16, 0.04, 0.03), Vector3(0, -0.09, 0.22), _glow_mat(_accent, 1.5), head)  # mouth vent
+	var back := _pivot("back", Vector3(0, 0.75, -0.42), body)
+	_box(Vector3(0.5, 0.42, 0.22), Vector3.ZERO, _mat(Color(0.5, 0.3, 0.18), 0.0, 0.85), back)  # bellows
+	for i in 3:
+		_box(Vector3(0.54, 0.035, 0.24), Vector3(0, -0.15 + i * 0.15, 0), iron, back)
+	_cyl(0.08, 0.1, 0.55, Vector3(0.22, 1.2, -0.42), iron, body)  # chimney
+	_torus(0.08, 0.12, Vector3(0.22, 1.46, -0.42), copper, body)
+	_make_smoke(Vector3(0.22, 1.55, -0.42), body, Color(0.75, 0.72, 0.7))
+	var arm := _pivot("arm", Vector3(0.5, 0.8, 0.05), body)
+	_sphere(0.14, Vector3.ZERO, iron, arm)
+	_cyl(0.09, 0.11, 0.3, Vector3(0, -0.17, 0.02), copper, arm)
+	_cyl(0.05, 0.14, 0.3, Vector3(0, -0.4, 0.12), iron, arm, Vector3(PI / 2, 0, 0))  # nozzle
+	_sphere(0.08, Vector3(0, -0.4, 0.3), _glow_mat(_accent, 1.4), arm)
+	var off := _pivot("arm_l", Vector3(-0.5, 0.8, 0.05), body)
+	_sphere(0.14, Vector3.ZERO, iron, off)
+	_cyl(0.09, 0.11, 0.3, Vector3(0, -0.17, 0.02), copper, off)
+	_sphere(0.13, Vector3(0, -0.38, 0.03), iron, off, Vector3(1.0, 0.9, 1.1))  # mitt
+	_muzzle.position = Vector3(0.5, 0.4, 0.45)
 
 
 ## Coil Weaver: a copper automaton with spinning tesla coils.
 func _build_weaver(body: Node3D) -> void:
-	_cyl(0.3, 0.38, 0.75, Vector3(0, 0.45, 0), _mat(_primary, 0.8, 0.3), body, Vector3.ZERO, 8)
-	_head(0.24, Vector3(0, 1.02, 0), _secondary.lightened(0.4), body, Color(0.2, 0.7, 1.0))
-	var spin := _pivot("spin", Vector3(0, 0.9, 0), body)
+	# A copper automaton: jointed legs, barrel chest with a glowing core,
+	# glass-dome head and spinning tesla coils on the shoulders.
+	var copper := _mat(_primary, 0.8, 0.3)
+	var dark := _mat(_secondary, 0.7, 0.4)
+	for side: float in [-1.0, 1.0]:
+		_cyl(0.07, 0.08, 0.28, Vector3(side * 0.14, 0.16, 0), dark, body)
+		_sphere(0.08, Vector3(side * 0.14, 0.3, 0.02), copper, body)  # knee
+		_box(Vector3(0.16, 0.07, 0.24), Vector3(side * 0.14, 0.035, 0.05), copper, body)  # feet
+	_cyl(0.3, 0.24, 0.5, Vector3(0, 0.6, 0), copper, body, Vector3.ZERO, 10)  # chest
+	for i in 3:
+		_torus(0.27, 0.31, Vector3(0, 0.42 + i * 0.17, 0), dark, body)
+	_cyl(0.11, 0.11, 0.05, Vector3(0, 0.62, 0.27), dark, body, Vector3(PI / 2, 0, 0), 16)
+	_orb(Vector3(0, 0.62, 0.3), body, _accent, 0.08)
+	var head := _pivot("head", Vector3(0, 1.0, 0), body)
+	_cyl(0.18, 0.2, 0.08, Vector3(0, -0.12, 0), dark, head, Vector3.ZERO, 16)  # neck ring
+	_sphere(0.2, Vector3(0, 0.02, 0), _mat(Color(0.75, 0.92, 1.0), 0.1, 0.1), head)  # glass dome
+	for side: float in [-1.0, 1.0]:
+		_sphere(0.05, Vector3(side * 0.08, 0.03, 0.17), _glow_mat(_accent, 2.4), head, Vector3(1.0, 1.2, 0.5))
+	_cyl(0.01, 0.01, 0.16, Vector3(0, 0.26, 0), dark, head)  # antenna
+	_sphere(0.035, Vector3(0, 0.35, 0), _glow_mat(_accent, 2.4), head)
+	var spin := _pivot("spin", Vector3(0, 0.92, 0), body)
 	for side: float in [-1.0, 1.0]:
 		var coil := Node3D.new()
-		coil.position = Vector3(side * 0.42, 0.0, 0)
+		coil.position = Vector3(side * 0.4, 0.0, -0.05)
 		spin.add_child(coil)
 		for i in 4:
-			_torus(0.07, 0.11, Vector3(0, i * 0.08, 0), _mat(_primary.lightened(0.15), 0.9, 0.25), coil)
-		_sphere(0.08, Vector3(0, 0.36, 0), _glow_mat(_accent, 2.0), coil)
-	_arm(Vector3(0.33, 0.65, 0.1), body, _secondary)
-	_orb(Vector3(0, 0.55, 0.32), body, _accent, 0.09)
+			_torus(0.06, 0.1, Vector3(0, i * 0.07, 0), _mat(_primary.lightened(0.15), 0.9, 0.25), coil)
+		_sphere(0.07, Vector3(0, 0.33, 0), _glow_mat(_accent, 2.0), coil)
+	_arm(Vector3(0.34, 0.75, 0.05), body, _primary, 0.36, _secondary.lightened(0.3))
 	_make_sparks(Vector3(0, 1.3, 0), body, _accent)
 	_muzzle.position = Vector3(0, 1.3, 0.2)
 
 
 ## Clockwork Sentinel: a tall clock-bodied guard with a halberd and a pendulum.
 func _build_sentinel(body: Node3D) -> void:
-	_box(Vector3(0.62, 1.0, 0.42), Vector3(0, 0.6, 0), _mat(_secondary, 0.3, 0.55), body)
-	_cyl(0.22, 0.22, 0.05, Vector3(0, 0.82, 0.22), _mat(_accent, 0.1, 0.4), body, Vector3(PI / 2, 0, 0), 20)  # clock face
-	_box(Vector3(0.03, 0.15, 0.02), Vector3(0, 0.87, 0.25), _mat(Color(0.1, 0.08, 0.05)), body)
-	_box(Vector3(0.11, 0.03, 0.02), Vector3(0.04, 0.82, 0.25), _mat(Color(0.1, 0.08, 0.05)), body)
-	var pendulum := _pivot("pendulum", Vector3(0, 0.6, 0.22), body)
-	_cyl(0.012, 0.012, 0.3, Vector3(0, -0.15, 0), _mat(_primary, 0.9, 0.2), pendulum)
-	_sphere(0.06, Vector3(0, -0.3, 0), _glow_mat(_primary, 0.8), pendulum)
-	_head(0.22, Vector3(0, 1.32, 0), _primary.lightened(0.25), body, Color(1.0, 0.75, 0.2))
-	_cyl(0.0, 0.26, 0.2, Vector3(0, 1.55, 0), _mat(_primary, 0.8, 0.3), body)
-	var prop := _pivot("prop", Vector3(0.45, 0.7, 0.05), body)
-	_cyl(0.03, 0.03, 1.5, Vector3(0, 0.35, 0), _mat(Color(0.4, 0.28, 0.16)), prop)
-	_box(Vector3(0.3, 0.26, 0.04), Vector3(0.1, 1.02, 0), _mat(_primary, 0.9, 0.2), prop)  # axe blade
-	_cyl(0.0, 0.04, 0.22, Vector3(0, 1.2, 0), _mat(_primary, 0.9, 0.2), prop)
+	# A clockwork knight: armoured legs, a grandfather-clock chest with a
+	# swinging pendulum, pauldrons, a crested helm and a great halberd.
+	var wood := _mat(_secondary, 0.2, 0.6)
+	var brass := _mat(_primary, 0.85, 0.28)
+	for side: float in [-1.0, 1.0]:
+		_cyl(0.08, 0.09, 0.3, Vector3(side * 0.14, 0.18, 0), wood, body)
+		_sphere(0.085, Vector3(side * 0.14, 0.33, 0.04), brass, body)  # knee
+		_box(Vector3(0.17, 0.08, 0.26), Vector3(side * 0.14, 0.04, 0.05), brass, body)  # sabaton
+	_box(Vector3(0.52, 0.62, 0.36), Vector3(0, 0.68, 0), wood, body)  # clock case
+	_box(Vector3(0.58, 0.06, 0.42), Vector3(0, 1.0, 0), brass, body)  # cornice
+	_box(Vector3(0.58, 0.06, 0.42), Vector3(0, 0.37, 0), brass, body)
+	_cyl(0.17, 0.17, 0.04, Vector3(0, 0.84, 0.18), _mat(_accent, 0.1, 0.4), body, Vector3(PI / 2, 0, 0), 20)  # clock face
+	_torus(0.16, 0.19, Vector3(0, 0.84, 0.19), brass, body, Vector3(PI / 2, 0, 0))
+	_box(Vector3(0.025, 0.12, 0.02), Vector3(0, 0.88, 0.21), _mat(Color(0.1, 0.08, 0.05)), body)
+	_box(Vector3(0.09, 0.025, 0.02), Vector3(0.035, 0.84, 0.21), _mat(Color(0.1, 0.08, 0.05)), body)
+	var pendulum := _pivot("pendulum", Vector3(0, 0.66, 0.19), body)
+	_cyl(0.012, 0.012, 0.18, Vector3(0, -0.09, 0), brass, pendulum)
+	_sphere(0.05, Vector3(0, -0.19, 0), _glow_mat(_primary, 0.8), pendulum)
+	for side: float in [-1.0, 1.0]:
+		_sphere(0.15, Vector3(side * 0.32, 0.98, 0), brass, body, Vector3(1.0, 0.7, 1.0))  # pauldrons
+	var head := _pivot("head", Vector3(0, 1.22, 0.02), body)
+	_sphere(0.2, Vector3.ZERO, brass, head, Vector3(1.0, 1.05, 1.0))
+	_box(Vector3(0.26, 0.05, 0.05), Vector3(0, 0.0, 0.18), _mat(Color(0.12, 0.08, 0.05)), head)  # visor slit
+	for side: float in [-1.0, 1.0]:
+		_sphere(0.03, Vector3(side * 0.07, 0.0, 0.2), _glow_mat(Color(1.0, 0.75, 0.2), 2.5), head)
+	_box(Vector3(0.04, 0.16, 0.34), Vector3(0, 0.2, -0.02), _mat(_accent.darkened(0.4), 0.1, 0.6), head)  # crest
+	_arm(Vector3(-0.36, 0.9, 0.05), body, _secondary, 0.36, _primary)
+	var prop := _pivot("prop", Vector3(0.4, 0.7, 0.08), body)
+	_sphere(0.08, Vector3(0, 0.02, 0), brass, prop)  # gauntlet
+	_cyl(0.03, 0.03, 1.15, Vector3(0, 0.25, 0), _mat(Color(0.4, 0.28, 0.16)), prop)
+	_box(Vector3(0.28, 0.24, 0.04), Vector3(0.11, 0.72, 0), _mat(Color(0.8, 0.84, 0.9), 0.9, 0.2), prop)  # axe blade
+	_cyl(0.0, 0.04, 0.2, Vector3(0, 0.92, 0), brass, prop)
 	_muzzle.position = Vector3(0.5, 1.4, 0.2)
 
 
 ## Aether Dreadnought: a hovering iron war-barge with a twin cannon.
 func _build_dreadnought(body: Node3D) -> void:
-	_box(Vector3(1.0, 0.42, 0.75), Vector3(0, 0.55, 0), _mat(_primary, 0.7, 0.4), body)
-	_cyl(0.32, 0.5, 0.28, Vector3(0, 0.2, 0), _mat(_primary.darkened(0.2), 0.7, 0.4), body)  # keel
-	_box(Vector3(0.5, 0.3, 0.42), Vector3(0, 0.92, -0.08), _mat(_secondary, 0.6, 0.35), body)  # bridge
-	_sphere(0.14, Vector3(0, 0.98, 0.14), _glow_mat(_accent, 1.5), body)  # porthole eye
-	var prop := _pivot("prop", Vector3(0, 0.75, 0.3), body)
-	for side: float in [-0.16, 0.16]:
-		_cyl(0.08, 0.1, 0.7, Vector3(side, 0, 0.3), _mat(Color(0.22, 0.22, 0.26), 0.9, 0.3), prop, Vector3(PI / 2, 0, 0))
-		_torus(0.07, 0.11, Vector3(side, 0, 0.62), _mat(_secondary, 0.9, 0.25), prop, Vector3(PI / 2, 0, 0))
-	var spin := _pivot("spin", Vector3(0, 1.12, -0.08), body)
+	# A hovering iron war-barge: riveted hull with portholes, a brass bridge
+	# with a goggled goblin pilot, twin banded cannons and a rotor.
+	var hull := _mat(_primary, 0.7, 0.4)
+	var brass := _mat(_secondary, 0.85, 0.3)
+	_box(Vector3(1.0, 0.4, 0.72), Vector3(0, 0.55, 0), hull, body)
+	_box(Vector3(1.06, 0.06, 0.78), Vector3(0, 0.76, 0), brass, body)  # deck rail
+	_box(Vector3(1.06, 0.06, 0.78), Vector3(0, 0.36, 0), brass, body)
+	_cyl(0.3, 0.48, 0.26, Vector3(0, 0.2, 0), _mat(_primary.darkened(0.2), 0.7, 0.4), body)  # keel
+	for x: float in [-0.3, 0.0, 0.3]:
+		_cyl(0.07, 0.07, 0.04, Vector3(x, 0.56, 0.37), brass, body, Vector3(PI / 2, 0, 0), 14)
+		_sphere(0.05, Vector3(x, 0.56, 0.38), _glow_mat(_accent, 1.4), body, Vector3(1, 1, 0.4))  # portholes
+	for i in 10:
+		_sphere(0.022, Vector3(-0.45 + i * 0.1, 0.7, 0.37), brass, body)  # rivets
+	_box(Vector3(0.46, 0.26, 0.4), Vector3(0, 0.92, -0.1), brass, body)  # bridge
+	var head := _pivot("head", Vector3(0, 1.12, -0.05), body)  # pilot
+	_sphere(0.14, Vector3.ZERO, _mat(Color(0.47, 0.7, 0.27), 0.0, 0.7), head)
+	_face(head, 0.14, Color(0.47, 0.7, 0.27), Color(0.85, 0.55, 0.12), "grin")
+	for side: float in [-1.0, 1.0]:
+		_cyl(0.0, 0.05, 0.2, Vector3(side * 0.16, 0.03, 0), _mat(Color(0.47, 0.7, 0.27), 0.0, 0.7), head, Vector3(0, 0, -side * 1.25))
+		_torus(0.03, 0.05, Vector3(side * 0.05, 0.11, 0.1), brass, head, Vector3(PI / 2 - 0.5, 0, 0))
+	var prop := _pivot("prop", Vector3(0, 0.6, 0.32), body)
+	for side: float in [-0.18, 0.18]:
+		_cyl(0.08, 0.1, 0.7, Vector3(side, 0, 0.3), _mat(Color(0.25, 0.25, 0.3), 0.9, 0.3), prop, Vector3(PI / 2, 0, 0))
+		for b in 2:
+			_torus(0.08, 0.12, Vector3(side, 0, 0.2 + b * 0.25), brass, prop, Vector3(PI / 2, 0, 0))
+		_torus(0.07, 0.12, Vector3(side, 0, 0.64), brass, prop, Vector3(PI / 2, 0, 0))
+	var spin := _pivot("spin", Vector3(0, 1.35, -0.2), body)
+	_cyl(0.02, 0.02, 0.2, Vector3(0, -0.1, 0), brass, spin)
 	for i in 3:
-		_box(Vector3(0.6, 0.02, 0.08), Vector3.ZERO, _mat(_secondary, 0.8, 0.3), spin, Vector3(0, i * TAU / 3.0, 0))
-	_sphere(0.18, Vector3(0, 0.15, 0), _glow_mat(_accent, 1.8), body)  # aether core
+		_box(Vector3(0.62, 0.02, 0.09), Vector3.ZERO, brass, spin, Vector3(0, i * TAU / 3.0, 0))
+	_sphere(0.17, Vector3(0, 0.12, 0), _glow_mat(_accent, 1.8), body)  # aether core
 	_make_smoke(Vector3(-0.35, 0.85, -0.3), body, Color(0.4, 0.4, 0.45))
 	_smoke.amount = 5
-	_muzzle.position = Vector3(0, 0.75, 1.0)
+	_muzzle.position = Vector3(0, 0.6, 1.0)
 
 
 ## Sporeling: a bouncy mushroom sprite.
 func _build_sporeling(body: Node3D) -> void:
-	_cyl(0.2, 0.26, 0.45, Vector3(0, 0.28, 0), _mat(_secondary, 0.0, 0.8), body)
-	var head := _head(0.2, Vector3(0, 0.55, 0.06), _secondary, body)
+	# A bouncy mushroom sprite: stubby feet and arms, big face under a
+	# spotted cap, a glowing spore puff in hand.
+	var stalk := _mat(_secondary, 0.0, 0.8)
+	for side: float in [-1.0, 1.0]:
+		_sphere(0.09, Vector3(side * 0.1, 0.05, 0.05), stalk, body, Vector3(1.0, 0.6, 1.3))
+	_cyl(0.2, 0.25, 0.42, Vector3(0, 0.27, 0), stalk, body)
+	var head := _pivot("head", Vector3(0, 0.42, 0.08), body)
+	_face(head, 0.2, _secondary, Color(0.35, 0.55, 0.15), "grin")
 	head.scale = Vector3.ONE
-	_sphere(0.46, Vector3(0, 0.82, 0), _mat(_primary, 0.0, 0.6), body, Vector3(1.0, 0.55, 1.0))  # cap
-	for spot: Vector3 in [Vector3(0.2, 0.98, 0.25), Vector3(-0.25, 0.95, 0.15), Vector3(0.0, 1.05, -0.15), Vector3(0.3, 0.9, -0.15)]:
-		_sphere(0.07, spot, _mat(_accent, 0.0, 0.5), body)
-	_orb(Vector3(0, 0.7, 0.45), body, _accent, 0.05)
+	_sphere(0.46, Vector3(0, 0.76, 0), _mat(_primary, 0.0, 0.6), body, Vector3(1.0, 0.5, 1.0))  # cap
+	_cyl(0.42, 0.42, 0.04, Vector3(0, 0.66, 0), _mat(_secondary.darkened(0.1), 0.0, 0.8), body, Vector3.ZERO, 24)  # gills
+	for spot: Vector3 in [Vector3(0.22, 0.9, 0.24), Vector3(-0.26, 0.88, 0.15), Vector3(0.0, 0.98, -0.12), Vector3(0.3, 0.84, -0.15), Vector3(-0.1, 0.92, 0.3)]:
+		_sphere(0.07, spot, _mat(_accent, 0.0, 0.5), body, Vector3(1, 0.5, 1))
+	for side: float in [-1.0, 1.0]:
+		var arm := _pivot("arm" if side > 0 else "arm_l", Vector3(side * 0.22, 0.32, 0.04), body)
+		_cyl(0.04, 0.05, 0.16, Vector3(side * 0.05, -0.06, 0), stalk, arm, Vector3(0, 0, side * 0.8))
+		_sphere(0.05, Vector3(side * 0.12, -0.12, 0.02), stalk, arm)
+	_orb(Vector3(0.16, 0.25, 0.3), body, _accent, 0.06)
 	_muzzle.position = Vector3(0, 0.95, 0.25)
 
 
@@ -746,29 +927,67 @@ func _build_censer(body: Node3D) -> void:
 
 ## Dawn Lancer: a sun-knight with a long golden lance.
 func _build_lancer(body: Node3D) -> void:
-	_cyl(0.3, 0.36, 0.7, Vector3(0, 0.45, 0), _mat(_primary, 0.75, 0.3), body)
-	_box(Vector3(0.6, 0.12, 0.3), Vector3(0, 0.82, 0), _mat(_secondary, 0.85, 0.3), body)  # pauldrons
-	var head := _head(0.22, Vector3(0, 1.08, 0.02), Color(0.95, 0.82, 0.68), body)
-	_sphere(0.25, Vector3(0, 0.04, -0.03), _mat(_primary, 0.85, 0.25), head, Vector3(1.0, 1.0, 0.95))  # helm
-	_box(Vector3(0.3, 0.06, 0.05), Vector3(0, 0.05, 0.22), _mat(Color(0.1, 0.08, 0.06)), head)  # visor slit
-	_cyl(0.0, 0.05, 0.3, Vector3(0, 0.34, -0.03), _mat(_accent, 0.6, 0.3), head)  # plume
-	var prop := _pivot("prop", Vector3(0.38, 0.75, 0.0), body)
-	_cyl(0.035, 0.035, 1.1, Vector3(0, 0, 0.25), _mat(_secondary, 0.8, 0.3), prop, Vector3(PI / 2 - 0.25, 0, 0))
-	_cyl(0.0, 0.08, 0.4, Vector3(0, 0.18, 0.95), _glow_mat(_accent, 1.4), prop, Vector3(PI / 2 - 0.25, 0, 0))
-	_cyl(0.13, 0.13, 0.04, Vector3(0, -0.05, 0.05), _mat(_secondary, 0.8, 0.3), prop, Vector3(PI / 2 - 0.25, 0, 0))
-	_muzzle.position = Vector3(0.38, 1.0, 1.1)
+	# A sun-knight: plate legs, breastplate with a sun emblem, pauldrons,
+	# open-face helm with a plume, short cape and a long golden lance.
+	var gold := _mat(_secondary, 0.85, 0.28)
+	var plate := _mat(Color(0.85, 0.88, 0.92), 0.85, 0.25)
+	var cloth := _mat(_primary, 0.05, 0.7)
+	for side: float in [-1.0, 1.0]:
+		_cyl(0.08, 0.09, 0.3, Vector3(side * 0.12, 0.18, 0), plate, body)
+		_sphere(0.08, Vector3(side * 0.12, 0.33, 0.04), gold, body)  # knee cop
+		_box(Vector3(0.15, 0.08, 0.25), Vector3(side * 0.12, 0.04, 0.05), plate, body)
+	_cyl(0.24, 0.3, 0.28, Vector3(0, 0.42, 0), cloth, body)  # tasset skirt
+	_sphere(0.26, Vector3(0, 0.66, 0), plate, body, Vector3(1.0, 1.05, 0.85))  # breastplate
+	_cyl(0.07, 0.07, 0.03, Vector3(0, 0.68, 0.22), _glow_mat(_accent, 1.5), body, Vector3(PI / 2, 0, 0), 12)  # sun emblem
+	_torus(0.24, 0.29, Vector3(0, 0.45, 0), gold, body)  # belt
+	var cape := _pivot("back", Vector3(0, 0.82, -0.2), body)
+	_box(Vector3(0.44, 0.62, 0.04), Vector3(0, -0.3, -0.02), _mat(_accent.darkened(0.35), 0.05, 0.7), cape, Vector3(-0.15, 0, 0))
+	for side: float in [-1.0, 1.0]:
+		_sphere(0.14, Vector3(side * 0.28, 0.84, 0), gold, body, Vector3(1.0, 0.7, 1.0))  # pauldrons
+	var head := _head(0.22, Vector3(0, 1.08, 0.02), Color(0.96, 0.8, 0.64), body, Color(0.2, 0.45, 0.8), "fierce")
+	_sphere(0.235, Vector3(0, 0.06, -0.05), plate, head, Vector3(1.05, 1.0, 0.95))  # helm shell (open face)
+	_torus(0.2, 0.25, Vector3(0, 0.03, 0.08), gold, head, Vector3(PI / 2 - 0.15, 0, 0))  # face rim
+	_cyl(0.0, 0.07, 0.36, Vector3(0, 0.34, -0.06), _mat(_accent, 0.1, 0.5), head, Vector3(-0.4, 0, 0))  # plume
+	_arm(Vector3(-0.32, 0.8, 0.04), body, Color(0.85, 0.88, 0.92), 0.36, Color(0.85, 0.88, 0.92))
+	var prop := _pivot("prop", Vector3(0.36, 0.72, 0.0), body)
+	_sphere(0.09, Vector3.ZERO, gold, prop)  # gauntlet
+	_cyl(0.035, 0.035, 0.8, Vector3(0, 0.0, 0.18), gold, prop, Vector3(PI / 2 - 0.25, 0, 0))
+	_cyl(0.0, 0.08, 0.32, Vector3(0, 0.12, 0.68), _glow_mat(_accent, 1.4), prop, Vector3(PI / 2 - 0.25, 0, 0))
+	_cyl(0.13, 0.13, 0.04, Vector3(0, -0.05, 0.05), gold, prop, Vector3(PI / 2 - 0.25, 0, 0))
+	_muzzle.position = Vector3(0.38, 0.9, 0.85)
 
 
 ## Aegis Warden: a shield-bearer with a great sun-crest shield.
 func _build_aegis(body: Node3D) -> void:
-	_cyl(0.32, 0.38, 0.75, Vector3(0, 0.45, 0), _mat(_secondary, 0.7, 0.35), body)
-	var head := _head(0.22, Vector3(0, 1.1, 0.02), Color(0.95, 0.82, 0.68), body)
-	_sphere(0.25, Vector3(0, 0.05, -0.03), _mat(_primary, 0.85, 0.25), head, Vector3(1.0, 0.9, 0.95))
-	var prop := _pivot("prop", Vector3(-0.3, 0.6, 0.35), body)
-	_cyl(0.36, 0.36, 0.06, Vector3.ZERO, _mat(_primary, 0.85, 0.25), prop, Vector3(PI / 2, 0, 0), 20)
-	_cyl(0.16, 0.16, 0.08, Vector3(0, 0, 0.01), _glow_mat(_accent, 1.0), prop, Vector3(PI / 2, 0, 0), 12)
-	var arm := _arm(Vector3(0.38, 0.8, 0.08), body, _secondary)
-	_orb(Vector3(0, -0.5, 0.05), arm, _accent, 0.07)
+	# A shield-knight: plate legs, blue tabard over gold armour, open helm
+	# and a great round sun-crest shield held forward.
+	var gold := _mat(_primary, 0.85, 0.28)
+	var tabard := _mat(_secondary, 0.05, 0.7)
+	var plate := _mat(Color(0.85, 0.88, 0.92), 0.85, 0.25)
+	for side: float in [-1.0, 1.0]:
+		_cyl(0.09, 0.1, 0.3, Vector3(side * 0.13, 0.18, 0), plate, body)
+		_sphere(0.085, Vector3(side * 0.13, 0.33, 0.04), gold, body)
+		_box(Vector3(0.17, 0.08, 0.26), Vector3(side * 0.13, 0.04, 0.05), plate, body)
+	_cyl(0.26, 0.32, 0.32, Vector3(0, 0.44, 0), tabard, body)
+	_sphere(0.28, Vector3(0, 0.68, 0), gold, body, Vector3(1.0, 1.0, 0.85))  # cuirass
+	_box(Vector3(0.22, 0.42, 0.04), Vector3(0, 0.52, 0.25), tabard, body, Vector3(0.2, 0, 0))  # tabard front
+	_cyl(0.06, 0.06, 0.03, Vector3(0, 0.58, 0.28), _glow_mat(_accent, 1.3), body, Vector3(PI / 2 - 0.2, 0, 0), 12)
+	_torus(0.25, 0.3, Vector3(0, 0.47, 0), _mat(Color(0.45, 0.28, 0.15), 0.0, 0.6), body)  # belt
+	for side: float in [-1.0, 1.0]:
+		_sphere(0.15, Vector3(side * 0.3, 0.86, 0), gold, body, Vector3(1.0, 0.7, 1.0))
+	var head := _head(0.22, Vector3(0, 1.1, 0.02), Color(0.96, 0.8, 0.64), body, Color(0.25, 0.5, 0.85), "calm")
+	_sphere(0.24, Vector3(0, 0.07, -0.06), gold, head, Vector3(1.05, 0.95, 0.95))  # helm
+	_torus(0.2, 0.25, Vector3(0, 0.03, 0.08), plate, head, Vector3(PI / 2 - 0.15, 0, 0))
+	_box(Vector3(0.05, 0.12, 0.3), Vector3(0, 0.26, -0.05), plate, head)  # helm ridge
+	var prop := _pivot("prop", Vector3(-0.3, 0.62, 0.36), body)
+	_cyl(0.36, 0.36, 0.07, Vector3.ZERO, gold, prop, Vector3(PI / 2, 0, 0), 24)
+	_torus(0.32, 0.38, Vector3(0, 0, 0.02), plate, prop, Vector3(PI / 2, 0, 0))
+	_cyl(0.16, 0.16, 0.08, Vector3(0, 0, 0.02), _glow_mat(_accent, 1.0), prop, Vector3(PI / 2, 0, 0), 12)
+	for i in 8:
+		var a := i * TAU / 8.0
+		_box(Vector3(0.04, 0.12, 0.03), Vector3(cos(a) * 0.24, sin(a) * 0.24, 0.05), _mat(_accent, 0.8, 0.3), prop, Vector3(0, 0, a - PI / 2))  # sun rays
+	var arm := _arm(Vector3(0.36, 0.82, 0.06), body, Color(0.85, 0.88, 0.92), 0.36, Color(0.85, 0.88, 0.92))
+	_orb(Vector3(0, -0.46, 0.05), arm, _accent, 0.07)
 	_muzzle.position = Vector3(0.38, 0.6, 0.3)
 
 

@@ -26,6 +26,7 @@ const IDLE_FRAMES := 4
 const LUNGE_KEEP := 0.3  # share of an attack lunge baked into the sprite
 const MARGIN := 1.04
 const OUTLINE := 0.045  # sprite outline thickness (world units)
+const SMALL_PART := 0.22  # parts smaller than this get no outline
 const PAINTED_SHADER := "res://src/vfx/painted_toon.gdshader"  # breathing room around the widest pose
 const IDLE_SPAN := 2.0  # seconds of idle motion sampled across the idle row
 ## [state, progress] for each attack frame.
@@ -227,7 +228,9 @@ func _dress_for_sprites(rig: UnitRig) -> void:
 		if material.emission_enabled:
 			painted.set_shader_parameter("emission_color", material.emission)
 			painted.set_shader_parameter("emission_energy", material.emission_energy_multiplier * 0.6)
-		painted.next_pass = outline
+		# Small details (eyes, studs, rivets) read cleaner without their own outline.
+		if mesh.get_aabb().size.length() * mesh.global_transform.basis.get_scale().length() > SMALL_PART:
+			painted.next_pass = outline
 		mesh.material_override = painted
 	rig.add_child(_contact_shadow(rig))
 
@@ -262,7 +265,7 @@ func _contact_shadow(rig: UnitRig) -> MeshInstance3D:
 			first = false
 		else:
 			box = box.expand(corner)
-	var radius := clampf(maxf(box.size.x, box.size.z) * 0.55, 0.35, 1.1)
+	var radius := clampf(minf(box.size.x, box.size.z) * 0.5, 0.3, 0.75)
 	var gradient := Gradient.new()
 	gradient.set_color(0, Color(0.1, 0.06, 0.12, 0.42))
 	gradient.set_color(1, Color(0.1, 0.06, 0.12, 0.0))
