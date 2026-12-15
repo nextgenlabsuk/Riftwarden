@@ -10,8 +10,8 @@ extends Node3D
 
 signal released(view: CardUnitView)
 
-const BADGE_HEIGHT := 2.75
-const MODEL_SCALE := 1.35
+const BADGE_HEIGHT := 2.85
+const MODEL_SCALE := 1.55
 
 var unit_id: int = 0
 var card_id: String = ""

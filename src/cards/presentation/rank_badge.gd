@@ -18,7 +18,7 @@ const TIER_COLORS: Array[Color] = [
 	Color(1.0, 0.9, 0.45),   # Crown (white gold)
 ]
 const TEXTURE_SIZE := 160
-const PIXEL_SIZE := 0.0105
+const PIXEL_SIZE := 0.0068
 ## Where the circle's centre sits in the texture (the crown uses the top).
 const CIRCLE_CENTER := Vector2(80, 92)
 const CIRCLE_RADIUS := 60.0
@@ -57,7 +57,7 @@ func _ready() -> void:
 	add_child(_sprite)
 	_label = Label3D.new()
 	_label.name = "Number"
-	_label.font_size = 64
+	_label.font_size = 66
 	_label.outline_size = 14
 	_label.pixel_size = PIXEL_SIZE
 	_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED

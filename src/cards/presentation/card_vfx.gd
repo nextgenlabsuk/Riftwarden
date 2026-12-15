@@ -298,7 +298,7 @@ func crater_node(radius: float) -> Node3D:
 	var core_node := MeshInstance3D.new()
 	core_node.name = "Embers"
 	core_node.mesh = core
-	core_node.material_override = additive(Color(1.0, 0.4, 0.1, 0.7))
+	core_node.material_override = additive(Color(1.0, 0.4, 0.1, 0.35))
 	core_node.position.y = 0.04
 	node.add_child(core_node)
 	var smoke := _particles(Color(0.35, 0.32, 0.3, 0.6), 8, 1.8, 0.11, false)
@@ -391,12 +391,13 @@ func _bolt(kind: String, from: Vector3, to: Vector3, color: Color, crit: bool, d
 			_ring(to - Vector3(0, 0.5, 0), 0.7, tint, 0.3)
 	if delay > 0.0:
 		node.visible = false
-		get_tree().create_timer(delay).timeout.connect(func() -> void:
-			if is_instance_valid(node):
-				node.visible = true
-				_launch(node, from, to, speed, arc, spin, on_arrive))
 		add_child(node)
 		node.position = from
+		var wait := node.create_tween()
+		wait.tween_interval(delay)
+		wait.tween_callback(func() -> void:
+			node.visible = true
+			_launch(node, from, to, speed, arc, spin, on_arrive))
 	else:
 		_projectile(node, from, to, speed, arc, spin, on_arrive)
 
@@ -455,10 +456,11 @@ func _shell(from: Vector3, to: Vector3, delay: float) -> void:
 	add_child(node)
 	node.position = from
 	node.visible = delay <= 0.0
-	get_tree().create_timer(maxf(delay, 0.001)).timeout.connect(func() -> void:
-		if is_instance_valid(node):
-			node.visible = true
-			_launch(node, from, ground, 0.42, 1.4, 0.0, func() -> void: _explosion(ground, 0.55)))
+	var wait := node.create_tween()
+	wait.tween_interval(maxf(delay, 0.001))
+	wait.tween_callback(func() -> void:
+		node.visible = true
+		_launch(node, from, ground, 0.42, 1.4, 0.0, func() -> void: _explosion(ground, 0.55)))
 
 
 func _explosion(at: Vector3, radius: float) -> void:
@@ -896,10 +898,10 @@ func _grow(particles: CPUParticles3D, start: float, end: float) -> void:
 	particles.scale_amount_curve = curve
 
 
-func _free_after(node: Node, seconds: float) -> void:
-	get_tree().create_timer(seconds).timeout.connect(func() -> void:
-		if is_instance_valid(node):
-			node.queue_free())
+func _free_after(node: Node3D, seconds: float) -> void:
+	var tween := node.create_tween()
+	tween.tween_interval(seconds)
+	tween.tween_callback(node.queue_free)
 
 
 func _child_mesh(parent: Node3D, mesh: Mesh, material: Material, rot: Vector3, scl: Vector3 = Vector3.ONE) -> MeshInstance3D:

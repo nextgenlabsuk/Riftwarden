@@ -92,3 +92,28 @@ The JSON and the project rules leave the following open, so each is a placeholde
 - **Old Warden battle.** The card arena replaces the card-select deploy battle from PR 5 in the menu flow. That scene is still in the repo but is no longer opened from the menu.
 
 Screenshots are in `docs/screenshots/card-menu/`.
+
+## Unit visuals and animation
+
+All unit art is procedural (primitive meshes and CPU particles), original, and runs on the web build's Compatibility renderer.
+
+| Piece | File |
+| --- | --- |
+| Per-card look: figure, palette, idle loop, attack pose, attack and ability effects, timings | `src/cards/presentation/unit_look.gd` |
+| Attack state machine (SPAWN, IDLE, WINDUP, STRIKE, RECOVER, CAST, CHANNEL, JAMMED) | `src/cards/presentation/unit_anim_state.gd` |
+| Procedural figures (one builder per card), idle loops and poses | `src/cards/presentation/unit_rig.gd` |
+| Effects library (projectiles, beams, slashes, cones, lightning, clouds, craters, Merge Burst) | `src/cards/presentation/card_vfx.gd` |
+| Rank badge 1–7 | `src/cards/presentation/rank_badge.gd` |
+| Unit view (pedestal, rig, badge, rings) | `src/cards/presentation/card_unit_view.gd` |
+
+- **Flow.** The simulation deals damage first. `unit_attacked` asks the view's state machine for an attack; the pose winds up, and at the start of STRIKE the view emits `released` and the arena launches that card's attack effect at the target. Abilities play a CAST pose and their effect straight away. Dawnbringer Seraph's attacks hold a CHANNEL state, and the arena keeps one beam on its target that brightens with the damage ramp.
+- **Rank badges.** A dark circle base with a coloured star and the number: 1 Bronze, 2 Silver, 3 Gold, 4 Cyan, 5 Purple, 6 Ruby, 7 Crown (white-gold star plus a crown). The pedestal rim uses the same tier colour and glows from rank 4.
+- **Merge feedback.** Twins of the selected or dragged unit get a pulsing gold ring, a bobbing badge and a valid tile. A merge plays the golden Merge Burst (flash, dome, rings, spark and dust poof), the new rank badge rises from the tile, and the `merge_burst` sound plays.
+- **Screenshots.** `tests/visual/capture_units.gd` (`--set=a`, `b`, `badges`, `merge`, `merge --burst`); images are in `docs/screenshots/unit-visuals/`.
+
+Custom additions (not in the brief or the JSON, so open to change):
+
+- The brief names effects for 9 cards. The other 11 use effects designed from their ability names: Mycelium Sage spore seeds and a root glow, Thornback Pangolin quills and a quill volley, Sylvan Archdruid leaf bolts and a bark dome, Bellringer sound rings and a toll wave, Hex Scribe rune bolts and rune stamps, Hollow Cantor sonic waves and a resonance burst, Rift Shepherd void orbs and a shadow vortex, Vespers Sovereign sigil bolts and a sigil mark (crimson flash on execute), Censer Bearer embers and an incense ring, Aegis Warden golden bolts and a ward shimmer, Solar Cartographer star darts and a star burst.
+- Units turn to face their target while attacking and turn back to the camera when idle.
+- A jammed unit shakes and shows a grey ring over its head, and holds its attack until the jam ends.
+- Merged-away units shrink into their tile instead of vanishing.
