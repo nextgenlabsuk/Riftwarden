@@ -43,7 +43,9 @@ func build(p_geometry: GridGeometry) -> void:
 	tile_mesh.size = Vector3(size, TILE_THICKNESS, size)
 	var overlay_mesh := PlaneMesh.new()
 	overlay_mesh.size = Vector2(size * OVERLAY_INSET, size * OVERLAY_INSET)
-	var tile_material := WastelandMaterials.make(WastelandMaterials.Surface.RUST, TILE_COLOR, 0.42)
+	# One marble tile per cell (the texture holds a single bevelled tile).
+	var tile_material := EnvironmentMaterials.make(EnvironmentMaterials.Surface.MARBLE, TILE_COLOR, 1.0 / size, false)
+	tile_material.uv1_offset = Vector3(0.5, 0.5, 0.5)
 
 	for cell in GridModel.all_cells():
 		var tile := MeshInstance3D.new()

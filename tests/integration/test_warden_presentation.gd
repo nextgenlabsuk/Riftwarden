@@ -107,3 +107,39 @@ func test_sound_hooks_exist_for_every_event() -> void:
 	harness.battle.state.economy.add(500)
 	harness.battle.state.try_place(&"volt", Vector2i(1, 1))
 	assert_true(Sfx.service().play_count() > before, "summoning played a sound")
+
+
+func test_drag_merges_and_shows_new_rank_badge() -> void:
+	var battle := harness.battle
+	battle.state.economy.add(500)
+	battle.state.try_place(&"thorn", Vector2i(0, 0))
+	battle.state.try_place(&"thorn", Vector2i(2, 1))
+	var view := battle.get_view(battle.state.get_unit_at(Vector2i(0, 0)).unit_id)
+	assert_eq(view.get_rank_text(), "1")
+	var code := battle.drag_screen(battle.cell_to_screen(Vector2i(0, 0)), battle.cell_to_screen(Vector2i(2, 1)))
+	assert_eq(code, ActionResult.Code.OK)
+	await wait_frames(1)
+	assert_eq(battle.state.unit_count(), 1)
+	var result := battle.state.get_unit_at(Vector2i(2, 1))
+	assert_eq(battle.get_view(result.unit_id).get_rank_text(), "2", "badge shows rank 2")
+	assert_eq(battle.warden_layer.get_children().filter(func(n: Node) -> bool: return not n.is_queued_for_deletion()).size(), 1)
+
+
+func test_dragging_onto_a_mismatch_is_rejected() -> void:
+	var battle := harness.battle
+	battle.state.economy.add(500)
+	battle.state.try_place(&"thorn", Vector2i(0, 0))
+	battle.state.try_place(&"volt", Vector2i(1, 0))
+	assert_eq(battle.drag_screen(battle.cell_to_screen(Vector2i(0, 0)), battle.cell_to_screen(Vector2i(1, 0))), ActionResult.Code.MERGE_DIFFERENT_WARDEN)
+	assert_eq(battle.drag_screen(battle.cell_to_screen(Vector2i(0, 0)), battle.cell_to_screen(Vector2i(3, 2))), ActionResult.Code.MERGE_SAME_UNIT)
+	assert_eq(battle.state.unit_count(), 2)
+
+
+func test_selecting_a_warden_highlights_merge_partners() -> void:
+	var battle := harness.battle
+	battle.state.economy.add(500)
+	battle.state.try_place(&"pyra", Vector2i(0, 0))
+	battle.state.try_place(&"pyra", Vector2i(4, 2))
+	battle.tap_screen(battle.cell_to_screen(Vector2i(0, 0)))
+	assert_eq(battle.grid_view.get_tile_state(Vector2i(4, 2)), GridView.TileState.VALID, "partner tile glows")
+	assert_eq(battle.grid_view.get_tile_state(Vector2i(2, 1)), GridView.TileState.NORMAL)

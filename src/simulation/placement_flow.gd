@@ -4,7 +4,9 @@ extends RefCounted
 ##
 ## IDLE            nothing selected
 ## CARD_SELECTED   a deck card is chosen; tapping an empty tile summons it
-## UNIT_SELECTED   a placed Warden is selected; its details are shown
+## UNIT_SELECTED   a placed Warden is selected; its details are shown.
+##                 Tapping a matching Warden (same type and rank) merges
+##                 the selected one into it.
 ##
 ## Pure logic: input handling translates taps into these calls, and views
 ## react to selection_changed.
@@ -55,8 +57,20 @@ func tap_cell(cell: Vector2i) -> int:
 	if unit == null:
 		cancel()
 		return ActionResult.Code.TILE_EMPTY
+	if mode == Mode.UNIT_SELECTED and _state.check_merge(selected_unit_id, unit.unit_id) == ActionResult.Code.OK:
+		return merge(selected_unit_id, unit.unit_id)
 	_apply_selection(Mode.UNIT_SELECTED, &"", unit.unit_id)
 	return ActionResult.Code.OK
+
+
+## Merges one placed Warden into another (tap or drag). On success the new
+## Warden is selected. Returns an ActionResult.Code.
+func merge(source_id: int, target_id: int) -> int:
+	var code := _state.try_merge(source_id, target_id)
+	if code == ActionResult.Code.OK:
+		# The merged Warden is the newest unit, so it has the highest id.
+		_apply_selection(Mode.UNIT_SELECTED, &"", _state.get_units().back().unit_id)
+	return code
 
 
 ## Places a card directly (drag and drop), regardless of the current selection.

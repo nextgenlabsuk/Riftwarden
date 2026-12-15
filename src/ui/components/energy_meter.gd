@@ -16,7 +16,7 @@ func _init() -> void:
 	var column := VBoxContainer.new()
 	column.alignment = BoxContainer.ALIGNMENT_CENTER
 	add_child(column)
-	column.add_child(UiTheme.make_label("ENERGY", UiTheme.FONT_SMALL, UiTheme.TEXT_DIM))
+	column.add_child(UiTheme.make_heading("Energy"))
 	_value_label = UiTheme.make_label("0", UiTheme.FONT_HUGE, UiTheme.ENERGY)
 	column.add_child(_value_label)
 	_bar = ProgressBar.new()

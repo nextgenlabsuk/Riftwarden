@@ -5,7 +5,9 @@ extends RefCounted
 var unit_id: int
 var definition: WardenDefinition
 var cell: Vector2i
-## In-battle upgrade tier (1-based). Raised by tactical upgrades in Stage 6.
+## Merge rank (1-based). Two Wardens of the same type and rank merge into
+## one of the next rank. Each rank adds damage (DamageCalculator.TIER_BONUS)
+## and attack speed (BattleConfig.rank_attack_speed_bonus).
 var tier: int = 1
 ## World position the Warden attacks from (set when placed).
 var position: Vector3 = Vector3.ZERO

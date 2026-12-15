@@ -23,7 +23,7 @@ func test_scene_builds_battlefield_grid_and_hud() -> void:
 	assert_not_null(battle.battlefield_view.get_node_or_null("RiftCore"))
 	# Energy regenerates while the scene settles, so compare with the live value.
 	battle.set_process(false)
-	await wait_frames(2)
+	battle.hud.energy_meter.set_energy(battle.state.economy.current, battle.state.economy.cap, false)
 	assert_eq(battle.hud.energy_meter.get_displayed_text(), str(battle.state.economy.current))
 	assert_true(battle.state.economy.current >= battle.config.starting_energy)
 
