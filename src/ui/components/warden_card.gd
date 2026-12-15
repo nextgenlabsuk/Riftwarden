@@ -12,7 +12,7 @@ var affordable: bool = true
 var selected: bool = false
 
 var _cost_label: Label
-var _portrait: ColorRect
+var _portrait: AffinityEmblem
 var _normal_style: StyleBoxFlat
 var _selected_style: StyleBoxFlat
 
@@ -24,11 +24,14 @@ func _init(p_definition: WardenDefinition) -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	focus_mode = Control.FOCUS_NONE
 	var affinity_color := definition.affinity.color
-	_normal_style = UiTheme.panel_style(affinity_color.darkened(0.35))
-	_normal_style.set_content_margin_all(10)
-	_selected_style = UiTheme.panel_style(UiTheme.GOLD, Color(0.12, 0.12, 0.08, 0.95))
-	_selected_style.set_border_width_all(4)
-	_selected_style.set_content_margin_all(10)
+	_normal_style = UiTheme.panel_style(UiTheme.PANEL_BORDER, UiTheme.PANEL_BG_LIGHT)
+	_normal_style.set_content_margin_all(8)
+	_selected_style = UiTheme.panel_style(Color(1.0, 0.95, 0.7), UiTheme.PANEL_BG_LIGHT.lightened(0.12))
+	_selected_style.set_border_width_all(5)
+	_selected_style.set_content_margin_all(8)
+	_selected_style.shadow_color = Color(1.0, 0.85, 0.4, 0.55)
+	_selected_style.shadow_size = 12
+	_selected_style.shadow_offset = Vector2.ZERO
 	add_theme_stylebox_override("panel", _normal_style)
 	_build(affinity_color)
 
@@ -39,28 +42,40 @@ func _build(affinity_color: Color) -> void:
 	column.add_theme_constant_override("separation", 4)
 	add_child(column)
 
-	# Placeholder portrait: affinity colour with the Warden's initial.
-	_portrait = ColorRect.new()
-	_portrait.color = affinity_color.darkened(0.2)
-	_portrait.custom_minimum_size = Vector2(0, 92)
-	_portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	column.add_child(_portrait)
-	var initial := UiTheme.make_label(definition.display_name.left(1), UiTheme.FONT_HUGE, Color(1, 1, 1, 0.9))
-	initial.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	initial.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	initial.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_portrait.add_child(initial)
+	# Placeholder portrait: an original affinity emblem in a gold frame.
+	var frame := PanelContainer.new()
+	var frame_style := StyleBoxFlat.new()
+	frame_style.bg_color = UiTheme.PANEL_BORDER_DARK
+	frame_style.border_color = affinity_color.lightened(0.2)
+	frame_style.set_border_width_all(2)
+	frame_style.set_corner_radius_all(6)
+	frame.add_theme_stylebox_override("panel", frame_style)
+	frame.custom_minimum_size = Vector2(0, 96)
+	column.add_child(frame)
+	_portrait = AffinityEmblem.new(definition.affinity)
+	frame.add_child(_portrait)
 
-	var title := UiTheme.make_label(definition.display_name, UiTheme.FONT_BODY)
+	# Parchment name plate.
+	var plate := PanelContainer.new()
+	var plate_style := StyleBoxFlat.new()
+	plate_style.bg_color = UiTheme.PARCHMENT
+	plate_style.border_color = UiTheme.PANEL_BORDER
+	plate_style.set_border_width_all(2)
+	plate_style.set_corner_radius_all(5)
+	plate_style.content_margin_top = 1
+	plate_style.content_margin_bottom = 1
+	plate.add_theme_stylebox_override("panel", plate_style)
+	column.add_child(plate)
+	var title := UiTheme.make_label(definition.display_name, UiTheme.FONT_BODY, Color(0.24, 0.14, 0.05))
+	title.add_theme_constant_override("outline_size", 0)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	column.add_child(title)
+	plate.add_child(title)
 
 	_cost_label = UiTheme.make_label("", UiTheme.FONT_BODY, UiTheme.ENERGY)
 	_cost_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	column.add_child(_cost_label)
-	for child in column.get_children():
-		if child is Control:
-			(child as Control).mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for child in column.find_children("*", "Control", true, false):
+		(child as Control).mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_refresh()
 
 

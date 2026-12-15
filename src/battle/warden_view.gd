@@ -19,7 +19,7 @@ const RANK_COLORS: Array[Color] = [
 	Color(0.95, 0.93, 0.88), Color(0.55, 0.95, 0.5), Color(0.45, 0.75, 1.0),
 	Color(0.8, 0.55, 1.0), Color(1.0, 0.65, 0.25), Color(1.0, 0.4, 0.35), Color(1.0, 0.85, 0.3),
 ]
-const BADGE_HEIGHT: float = 2.55
+const BADGE_HEIGHT: float = 2.7
 
 var _badge: Label3D
 var _aura: MeshInstance3D
@@ -96,12 +96,27 @@ func get_rank_text() -> String:
 
 
 func _build_badge() -> void:
+	# A gold-rimmed medallion behind the rank number. Drawn as a texture
+	# rather than a font glyph so it looks the same on every platform.
+	var medallion := Sprite3D.new()
+	medallion.name = "RankMedallion"
+	medallion.texture = _medallion_texture()
+	medallion.pixel_size = 0.0115
+	medallion.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	medallion.no_depth_test = true
+	medallion.render_priority = 1
+	medallion.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	medallion.position = Vector3(0.0, BADGE_HEIGHT, 0.0)
+	medallion.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(medallion)
 	_badge = Label3D.new()
 	_badge.name = "RankBadge"
 	_badge.text = str(rank)
-	_badge.font_size = 72
-	_badge.outline_size = 18
-	_badge.pixel_size = 0.0075
+	_badge.render_priority = 3
+	_badge.outline_render_priority = 2
+	_badge.font_size = 84
+	_badge.outline_size = 10
+	_badge.pixel_size = 0.011
 	_badge.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	_badge.no_depth_test = true
 	_badge.modulate = RANK_COLORS[clampi(rank - 1, 0, RANK_COLORS.size() - 1)]
@@ -109,6 +124,35 @@ func _build_badge() -> void:
 	_badge.position = Vector3(0.0, BADGE_HEIGHT, 0.0)
 	_badge.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_badge)
+
+
+static var _medallion_cache: ImageTexture
+
+
+## A dark bronze disc with a gold rim, built once and shared by every badge.
+static func _medallion_texture() -> ImageTexture:
+	if _medallion_cache != null:
+		return _medallion_cache
+	var size := 128
+	var image := Image.create(size, size, false, Image.FORMAT_RGBA8)
+	var center := Vector2(size, size) * 0.5
+	var radius := size * 0.5 - 1.0
+	for y in size:
+		for x in size:
+			var d := Vector2(x + 0.5, y + 0.5).distance_to(center)
+			var alpha := clampf(radius - d, 0.0, 1.0)
+			if alpha <= 0.0:
+				continue
+			var colour := Color(0.24, 0.15, 0.06)
+			if d > radius - 12.0:
+				colour = Color(0.95, 0.75, 0.32)
+			elif d > radius - 16.0:
+				colour = Color(0.55, 0.38, 0.14)
+			colour.a = alpha
+			image.set_pixel(x, y, colour)
+	image.generate_mipmaps()
+	_medallion_cache = ImageTexture.create_from_image(image)
+	return _medallion_cache
 
 
 ## A soft glowing disc of the Warden's affinity under its feet; brighter at

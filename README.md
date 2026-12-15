@@ -1,6 +1,6 @@
 # Riftwarden
 
-An original 3D post-apocalyptic tower defence and tactical strategy game for Android and iOS, built with **Godot 4.7.2** and typed GDScript.
+An original 3D fantasy merge-defence and tactical strategy game for Android and iOS, built with **Godot 4.7.2** and typed GDScript.
 
 ## Play in a browser
 

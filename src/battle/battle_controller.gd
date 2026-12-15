@@ -53,6 +53,8 @@ func _ready() -> void:
 	state.zone_strike.connect(func(_z: GroundZone, _a: Vector3) -> void: Sfx.play(&"thunder"))
 	state.enemy_killed.connect(func(_e: EnemyUnit, _r: int) -> void: Sfx.play(&"kill"))
 	state.core_damaged.connect(func(_h: int, _a: int) -> void: Sfx.play(&"core_hit"))
+	state.core_damaged.connect(func(health: int, _a: int) -> void: _show_core_health(health))
+	state.core_healed.connect(func(health: int, _a: int) -> void: _show_core_health(health))
 
 	state.warden_placed.connect(_on_warden_placed)
 	state.warden_removed.connect(_on_warden_removed)
@@ -162,6 +164,10 @@ func get_view(unit_id: int) -> WardenView:
 
 func _is_feedback_worthy(code: int) -> bool:
 	return code == ActionResult.Code.TILE_OCCUPIED or code == ActionResult.Code.NOT_ENOUGH_ENERGY
+
+
+func _show_core_health(health: int) -> void:
+	battlefield_view.set_core_health(float(health) / float(state.config.rift_core_max_health))
 
 
 func _sync_charge() -> void:
