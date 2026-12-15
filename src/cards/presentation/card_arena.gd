@@ -1,7 +1,8 @@
 class_name CardArena
 extends Node3D
-## The card battle arena: the 5×3 board on the floating island, enemies on
-## the portal lanes, the gate with 3 hearts, and the Summon-only bottom bar.
+## The card battle arena (portrait): the 5×3 board on a floating island in a
+## daytime sky, enemies walking the winding path from the portal to the gate
+## (3 hearts), and the Summon-only bottom bar.
 ## Runs CardBattle and CardWaveRunner at a fixed 30 Hz and mirrors them in 3D.
 ##
 ## Input: tap a unit to select it, then tap a glowing twin (same card, same
@@ -105,6 +106,8 @@ func _ready() -> void:
 	battle.boss_healed.connect(_on_boss_healed)
 	waves.wave_started.connect(_on_wave_started)
 	hud.set_stage_name(str(stage.get("name", "")))
+	if profile != null:
+		hud.set_player(profile.trophies, profile.gold, profile.highest_stage + 1)
 	waves.all_waves_cleared.connect(func() -> void: _end(true))
 
 	hud.summon_pressed.connect(summon)

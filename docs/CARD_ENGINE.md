@@ -100,14 +100,17 @@ Screenshots are in `docs/screenshots/menus/`.
 
 ## Battle arena
 
-- **Scene.** `scenes/card_arena.tscn` with `CardArena` (`src/cards/presentation/`). The island, track and grid views come from the Warden battle. Units, enemies and effects are new card views.
+- **Scene.** `scenes/card_arena.tscn` with `CardArena` (`src/cards/presentation/`). Portrait (720×1280 design size). `SkyIsleView` builds the island and `CardBoardView` the board; units, enemies and effects are card views.
+- **Look.** A daytime floating island (`src/vfx/day_sky.gdshader`, clouds, side islands with waterfalls). One winding cobblestone path (`data/battlefields/sky_isle_arena.tres`) runs from the violet portal at the back right, behind the board, to the golden gate and castle tower at the back left. Rune stones and trees sit by the path. The 5×3 board is carved sandstone in a dark wood frame with gold corners. All art is original and procedural (primitive meshes and shaders).
 - **Bottom bar.** The bar holds only the Summon button, which shows the current cost. If the board is full, a "Board Full" toast shows and no Mana is spent.
 - **Merging.** Tap a unit, then tap a glowing twin, or drag one unit onto its twin. A mismatch shows a toast.
-- **HUD.** The left panel shows the gate hearts, the wave count and countdown, the boss tracker and Mana. The right panel inspects the selected unit.
+- **HUD.** Top bar: player portrait with level shield, trophies and the gate's 3 hearts; the red wave banner (wave, next boss or the boss's health bar, stage name) with the wave timer and a GO button under it; gold and a settings cog (leaves the battle). Bottom: the Mana pill and the round gold Summon button on a wooden ledge. Tapping a unit shows its details under the top bar.
 - **Waves.** `CardWaveRunner` runs the stage's 30 waves from `world.json`, with bosses on waves 15 and 30. The arena plays the stage that matches the player's trophies.
 - **Old Warden battle.** The card arena replaces the card-select deploy battle from PR 5 in the menu flow. That scene is still in the repo but is no longer opened from the menu.
 
-Screenshots are in `docs/screenshots/card-menu/`.
+Screenshots are in `docs/screenshots/arena-restyle/` (before and after) and `docs/screenshots/card-menu/`.
+
+**Custom additions (arena restyle):** the battle now runs in portrait on phones. The portrait's level shield shows the player's highest stage + 1 (there is no player level yet). The gold pill's plus is decorative (no shop link from battle yet). Enemies get simple figures by roster id (goblin, beetle, weaver, boar, construct, shade). The single path is longer on screen than the old lanes, so enemies and craters look larger and faster on screen; the simulation is unchanged.
 
 ## Unit visuals and animation
 

@@ -12,6 +12,9 @@ extends Node3D
 @export_range(15.0, 90.0) var fov_degrees: float = 36.0
 ## Extra space around the bounds, as a fraction of the free rectangle.
 @export_range(0.0, 0.3) var padding: float = 0.03
+## When the bounds leave spare height, sit them on the bottom of the free
+## rectangle (spare room goes to the sky above) instead of centring them.
+@export var align_bottom: bool = false
 
 var camera: Camera3D
 var bounds: AABB = AABB(Vector3(-10, 0, -6), Vector3(20, 2, 12))
@@ -63,6 +66,8 @@ func fit(viewport_size: Vector2, free_rect: Rect2) -> void:
 		var extent := _ndc_extent(corners, cam_pos, forward, right, up, tan_h, tan_v)
 		var centre: Vector2 = (extent[0] + extent[1]) * 0.5
 		var error: Vector2 = target_centre - centre
+		if align_bottom:
+			error.y = target_min.y - (extent[0] as Vector2).y
 		if error.length() < 0.0005:
 			break
 		var depth := distance

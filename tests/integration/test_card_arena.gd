@@ -198,3 +198,58 @@ func test_merge_plays_the_golden_burst() -> void:
 	assert_not_null(rising, "the new rank number rises from the tile")
 	assert_eq(rising.rank, result.merge_rank)
 	assert_true(Sfx.service().has_event(&"merge_burst"), "merge burst has a sound")
+
+
+func test_portrait_hud_frames_the_island() -> void:
+	get_window().content_scale_size = MainMenu.BATTLE_SCALE_SIZE
+	await wait_frames(3)
+	var view := arena.hud.get_viewport().get_visible_rect().size
+	var free := arena.hud.get_free_rect()
+	var banner := arena.hud.find_child("WaveBanner", true, false) as Control
+	var mana := arena.hud.find_child("ManaPill", true, false) as Control
+	assert_true(free.position.y >= banner.get_global_rect().end.y - 1.0, "the island starts below the wave banner")
+	assert_true(free.end.y <= mana.get_global_rect().position.y + 1.0, "and ends above the Mana pill")
+	var summon := arena.hud.summon_button.get_global_rect()
+	assert_almost_eq(summon.get_center().x, view.x * 0.5, 2.0, "Summon sits in the middle")
+	assert_true(summon.end.y > view.y - 40.0, "at the bottom of the screen")
+	# The whole board is on screen inside the free area.
+	for tile in [0, 4, 10, 14]:
+		var at := arena.tile_to_screen(tile)
+		assert_true(free.grow(2.0).has_point(at), "tile %d at %s" % [tile, at])
+
+
+func test_wave_banner_and_wallet() -> void:
+	arena.hud.set_player(1250, 3400, 2)
+	arena._sync_all()
+	assert_eq((arena.hud.find_child("WaveLabel", true, false) as Label).text, "WAVE 0 / 30")
+	assert_true((arena.hud.find_child("BossLabel", true, false) as Label).text.begins_with("Golem Chief"))
+	assert_eq((arena.hud.find_child("ManaLabel", true, false) as Label).text, "MANA: %d" % floori(arena.battle.mana))
+	assert_eq((arena.hud.find_child("TrophyLabel", true, false) as Label).text, "1,250")
+	assert_eq(arena.hud.avatar.level, 2)
+	assert_false((arena.hud.find_child("UnitPanel", true, false) as Control).visible, "unit details hide until a unit is tapped")
+
+
+func test_island_has_one_path_from_portal_to_gate() -> void:
+	assert_true(arena.battlefield_view is SkyIsleView)
+	assert_true(arena.grid_view is CardBoardView)
+	assert_eq(arena.routes.size(), 1)
+	var island := arena.battlefield_view as SkyIsleView
+	var route := arena.routes[0]
+	assert_true(route.sample(0.0).distance_to(island.portal.position) < 0.5, "enemies start at the portal")
+	assert_true(route.sample(route.length).distance_to(island.gate.position) < 1.5, "and end at the gate")
+	assert_true(island.portal.position.x > 0.0 and island.gate.position.x < 0.0, "portal right, gate left")
+	# The path runs behind the board, never across it.
+	var board_back := arena._tile_world(0).z - arena.layout.tile_size
+	var d := 0.0
+	while d < route.length:
+		assert_true(route.sample(d).z < board_back, "path point %s is behind the board" % route.sample(d))
+		d += 1.0
+
+
+func test_enemies_get_a_figure_for_their_kind() -> void:
+	assert_eq(CardEnemyView.figure_family("spore_goblin", "normal"), "goblin")
+	assert_eq(CardEnemyView.figure_family("void_beetle", "saboteur"), "beetle")
+	assert_eq(CardEnemyView.figure_family("bramble_boar", "elite"), "boar")
+	assert_eq(CardEnemyView.figure_family("golem_chief", "boss"), "construct")
+	assert_eq(CardEnemyView.figure_family("gloom_weaver", "boss"), "weaver")
+	assert_eq(CardEnemyView.figure_family("great_corruptor", "boss"), "shade")

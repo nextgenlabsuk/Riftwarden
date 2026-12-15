@@ -1,6 +1,6 @@
 extends SceneTree
 ## Renders the card battle arena mid-fight and saves a PNG.
-## Usage: godot --path . --resolution WxH -s res://tests/visual/capture_arena.gd -- --out=<file.png> [--wave=N]
+## Usage: godot --path . --resolution WxH -s res://tests/visual/capture_arena.gd -- --out=<file.png> [--wave=N] [--stage=id] [--landscape]
 
 
 func _initialize() -> void:
@@ -11,6 +11,9 @@ func _capture() -> void:
 	var out := "res://build/screenshots/arena.png"
 	var target_wave := 9
 	var stage_id := ""
+	var landscape := false
+	var select := true
+	var deck_arg := ""
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--out="):
 			out = arg.trim_prefix("--out=")
@@ -18,13 +21,22 @@ func _capture() -> void:
 			target_wave = int(arg.trim_prefix("--wave="))
 		elif arg.begins_with("--stage="):
 			stage_id = arg.trim_prefix("--stage=")
-	root.content_scale_size = Vector2i(1920, 1080)
+		elif arg.begins_with("--deck="):
+			deck_arg = arg.trim_prefix("--deck=")
+		elif arg == "--no-select":
+			select = false
+		elif arg == "--landscape":
+			landscape = true
+	root.content_scale_size = Vector2i(1920, 1080) if landscape else MainMenu.BATTLE_SCALE_SIZE
 	var arena := (load("res://scenes/card_arena.tscn") as PackedScene).instantiate() as CardArena
 	arena.random_seed = 7
 	arena.stage_id = stage_id
 	arena.deck = PackedStringArray(["ig_aether_dreadnought", "vw_sporeling", "ac_hex_scribe", "sf_dawnbringer_seraph", "ig_coil_weaver"])
+	if not deck_arg.is_empty():
+		arena.deck = PackedStringArray(deck_arg.split(","))
 	root.add_child(arena)
 	arena.set_process(false)
+	arena.hud.set_player(1250, 3400, 1)
 	for i in 3:
 		await process_frame
 	arena.battle.mana = 2000.0
@@ -67,7 +79,10 @@ func _capture() -> void:
 	print("phase ", arena.waves.phase, " kills ", kills[0], " leaks ", leaks[0], " lives ", arena.battle.lives)
 	arena.battle.lives = maxi(arena.battle.lives, 2)
 	var selected := arena.battle.board.all_units()[0]
-	arena.tap_tile(selected.tile_index)
+	if select:
+		arena.tap_tile(selected.tile_index)
+	else:
+		arena.selected_tile = -1
 	arena._sync_all()
 	for i in 20:
 		await process_frame
