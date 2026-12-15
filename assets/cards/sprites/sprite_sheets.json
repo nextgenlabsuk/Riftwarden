@@ -1,0 +1,149 @@
+{
+	"frame_size": 256,
+	"columns": [
+		"down",
+		"down_right",
+		"right",
+		"up_right",
+		"up",
+		"up_left",
+		"left",
+		"down_left"
+	],
+	"rows": {
+		"idle": [
+			0,
+			4
+		],
+		"attack": [
+			4,
+			4
+		]
+	},
+	"fps": {
+		"idle": 4,
+		"attack": 12
+	},
+	"cards": {
+		"ig_tinkerer_pip": {
+			"pivot": [
+				128,
+				202
+			]
+		},
+		"ig_bellows_brute": {
+			"pivot": [
+				128,
+				218
+			]
+		},
+		"ig_coil_weaver": {
+			"pivot": [
+				128,
+				227
+			]
+		},
+		"ig_clockwork_sentinel": {
+			"pivot": [
+				129,
+				193
+			]
+		},
+		"ig_aether_dreadnought": {
+			"pivot": [
+				128,
+				191
+			]
+		},
+		"vw_sporeling": {
+			"pivot": [
+				129,
+				231
+			]
+		},
+		"vw_bramble_hound": {
+			"pivot": [
+				128,
+				174
+			]
+		},
+		"vw_mycelium_sage": {
+			"pivot": [
+				128,
+				215
+			]
+		},
+		"vw_thornback_pangolin": {
+			"pivot": [
+				128,
+				178
+			]
+		},
+		"vw_sylvan_archdruid": {
+			"pivot": [
+				128,
+				219
+			]
+		},
+		"ac_bellringer": {
+			"pivot": [
+				129,
+				193
+			]
+		},
+		"ac_hex_scribe": {
+			"pivot": [
+				129,
+				217
+			]
+		},
+		"ac_hollow_cantor": {
+			"pivot": [
+				129,
+				214
+			]
+		},
+		"ac_rift_shepherd": {
+			"pivot": [
+				128,
+				212
+			]
+		},
+		"ac_vespers_sovereign": {
+			"pivot": [
+				129,
+				214
+			]
+		},
+		"sf_censer_bearer": {
+			"pivot": [
+				128,
+				195
+			]
+		},
+		"sf_dawn_lancer": {
+			"pivot": [
+				128,
+				188
+			]
+		},
+		"sf_aegis_warden": {
+			"pivot": [
+				128,
+				224
+			]
+		},
+		"sf_solar_cartographer": {
+			"pivot": [
+				128,
+				220
+			]
+		},
+		"sf_dawnbringer_seraph": {
+			"pivot": [
+				128,
+				217
+			]
+		}
+	}
+}
