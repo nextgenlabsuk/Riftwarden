@@ -7,6 +7,8 @@ signal tapped(screen_position: Vector2)
 signal hovered(screen_position: Vector2)
 signal hover_ended()
 signal card_dropped(warden_id: StringName, screen_position: Vector2)
+## A press that moved before release (used to drag one Warden onto another).
+signal dragged(from_position: Vector2, to_position: Vector2)
 
 ## Movement beyond this many pixels turns a press into a drag, not a tap.
 const TAP_SLOP: float = 24.0
@@ -32,6 +34,8 @@ func _gui_input(event: InputEvent) -> void:
 			_pressing = false
 			if screen_pos.distance_to(_press_position) <= TAP_SLOP:
 				tapped.emit(screen_pos)
+			else:
+				dragged.emit(_press_position, screen_pos)
 		accept_event()
 		return
 	var motion := event as InputEventMouseMotion

@@ -72,7 +72,7 @@ func _init() -> void:
 
 
 ## status: short context line such as "Deploying" or "On the field".
-func show_definition(definition: WardenDefinition, status: String) -> void:
+func show_definition(definition: WardenDefinition, status: String, rank: int = 1) -> void:
 	_hint.visible = definition == null
 	_details.visible = definition != null
 	if definition == null:
@@ -83,8 +83,9 @@ func show_definition(definition: WardenDefinition, status: String) -> void:
 	_affinity.text = "Affinity: %s" % definition.affinity.display_name
 	_affinity.add_theme_color_override("font_color", definition.affinity.color)
 	var s := definition.stats
-	_stats.text = "Damage %s  ·  %s attacks/s\nRange %s m  ·  Crit %d%%\nSummon cost %d Energy" % [
-		_fmt(s.damage), _fmt(s.attacks_per_second), _fmt(s.attack_range), roundi(s.crit_chance * 100.0), definition.summon_cost]
+	var damage := s.damage * DamageCalculator.tier_multiplier(rank)
+	_stats.text = "Rank %d  ·  Damage %s  ·  %s attacks/s\nRange %s m  ·  Crit %d%%\nSummon cost %d Energy" % [
+		rank, _fmt(damage), _fmt(s.attacks_per_second), _fmt(s.attack_range), roundi(s.crit_chance * 100.0), definition.summon_cost]
 	_attack.text = "%s · targets %s" % [_describe_attack(definition.attack), TargetPriority.describe(definition.target_priority).to_lower()]
 	_passive.visible = definition.passive != null
 	if definition.passive != null:

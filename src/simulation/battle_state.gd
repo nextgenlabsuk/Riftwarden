@@ -6,6 +6,8 @@ extends RefCounted
 
 signal warden_placed(unit: WardenUnit)
 signal warden_removed(unit: WardenUnit)
+## Two Wardens merged into result (already placed on the target's cell).
+signal wardens_merged(result: WardenUnit, from_cell: Vector2i)
 signal enemy_spawned(enemy: EnemyUnit)
 signal enemy_damaged(enemy: EnemyUnit, amount: float, is_crit: bool)
 signal enemy_killed(enemy: EnemyUnit, reward: int)
@@ -106,10 +108,64 @@ func try_place(warden_id: StringName, cell: Vector2i) -> int:
 	if code != ActionResult.Code.OK:
 		return code
 	var definition := deck.find(warden_id)
+	economy.try_spend(definition.summon_cost)
+	_add_unit(definition, cell, 1)
+	return ActionResult.Code.OK
+
+
+## Checks whether one Warden can merge into another, without changing state.
+func check_merge(source_id: int, target_id: int) -> int:
+	if is_over():
+		return ActionResult.Code.BATTLE_OVER
+	var source := get_unit(source_id)
+	var target := get_unit(target_id)
+	if source == null or target == null:
+		return ActionResult.Code.UNKNOWN_UNIT
+	if source_id == target_id:
+		return ActionResult.Code.MERGE_SAME_UNIT
+	if source.definition.id != target.definition.id:
+		return ActionResult.Code.MERGE_DIFFERENT_WARDEN
+	if source.tier != target.tier:
+		return ActionResult.Code.MERGE_DIFFERENT_RANK
+	if target.tier >= config.max_rank:
+		return ActionResult.Code.MAX_RANK
+	return ActionResult.Code.OK
+
+
+## Merges source into target: both leave, and a Warden one rank higher,
+## drawn at random from the deck, takes the target's tile. The source's tile
+## is freed. Returns an ActionResult.Code; state is unchanged unless OK.
+func try_merge(source_id: int, target_id: int) -> int:
+	var code := check_merge(source_id, target_id)
+	if code != ActionResult.Code.OK:
+		return code
+	var source := get_unit(source_id)
+	var target := get_unit(target_id)
+	var rank := target.tier + 1
+	var cell := target.cell
+	var from_cell := source.cell
+	var definition := deck.wardens[rng.randi_range(0, deck.wardens.size() - 1)]
+	remove_unit(source_id)
+	remove_unit(target_id)
+	var result := _add_unit(definition, cell, rank)
+	wardens_merged.emit(result, from_cell)
+	return ActionResult.Code.OK
+
+
+## Cells holding a Warden that the given Warden could merge with.
+func merge_partners(unit_id: int) -> Array[Vector2i]:
+	var cells: Array[Vector2i] = []
+	for other: WardenUnit in get_units():
+		if check_merge(unit_id, other.unit_id) == ActionResult.Code.OK:
+			cells.append(other.cell)
+	return cells
+
+
+func _add_unit(definition: WardenDefinition, cell: Vector2i, rank: int) -> WardenUnit:
 	var unit := WardenUnit.new(_next_unit_id, definition, cell)
 	_next_unit_id += 1
+	unit.tier = rank
 	unit.position = geometry.cell_to_world(cell) + Vector3(0.0, ATTACK_HEIGHT, 0.0)
-	economy.try_spend(definition.summon_cost)
 	grid.place(cell, unit.unit_id)
 	_units[unit.unit_id] = unit
 	if _is_guard(definition):
@@ -117,7 +173,7 @@ func try_place(warden_id: StringName, cell: Vector2i) -> int:
 		guard_shield = minf(guard_shield + definition.passive.magnitude, guard_capacity())
 		_emit_shield()
 	warden_placed.emit(unit)
-	return ActionResult.Code.OK
+	return unit
 
 
 ## Removes a Warden without refund (used by the debug board reset; dismiss
@@ -333,7 +389,7 @@ func add_global_haste(bonus: float, seconds: float) -> void:
 ## Attack speed multiplier for a Warden: Radiance from orthogonally adjacent
 ## Wardens plus any global haste.
 func haste_for(unit: WardenUnit) -> float:
-	var bonus := global_haste
+	var bonus := global_haste + config.rank_attack_speed_bonus * (unit.tier - 1)
 	for offset: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
 		var neighbour := get_unit_at(unit.cell + offset)
 		if neighbour != null and neighbour.definition.passive != null \

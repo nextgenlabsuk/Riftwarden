@@ -68,6 +68,8 @@ func _ready() -> void:
 	hud.input_surface.hovered.connect(_on_hovered)
 	hud.input_surface.hover_ended.connect(func() -> void: _set_hover(GridModel.NO_CELL))
 	hud.input_surface.card_dropped.connect(drop_card_at_screen)
+	hud.input_surface.dragged.connect(drag_screen)
+	state.wardens_merged.connect(func(_r: WardenUnit, _f: Vector2i) -> void: Sfx.play(&"merge"))
 	_refresh_tiles()
 
 
@@ -128,6 +130,22 @@ func drop_card_at_screen(warden_id: StringName, screen_position: Vector2) -> int
 	return code
 
 
+## Handles a drag across the battlefield: dropping one Warden onto a matching
+## Warden merges them. Returns an ActionResult.Code.
+func drag_screen(from_position: Vector2, to_position: Vector2) -> int:
+	var source := state.get_unit_at(screen_to_cell(from_position))
+	if source == null:
+		return ActionResult.Code.TILE_EMPTY
+	var to_cell := screen_to_cell(to_position)
+	var target := state.get_unit_at(to_cell)
+	var code := ActionResult.Code.MERGE_SAME_UNIT if target == null else flow.merge(source.unit_id, target.unit_id)
+	if code != ActionResult.Code.OK:
+		if GridModel.is_in_bounds(to_cell):
+			grid_view.flash_invalid(to_cell)
+		hud.show_toast(ActionResult.describe(code))
+	return code
+
+
 func screen_to_cell(screen_position: Vector2) -> Vector2i:
 	return TilePicker.screen_to_cell(camera_rig.camera, screen_position, geometry, grid_view.surface_height())
 
@@ -163,6 +181,8 @@ func _on_unit_attacked(unit_id: int, kind: AttackProfile.Kind) -> void:
 func _on_warden_placed(unit: WardenUnit) -> void:
 	var view := unit.definition.view_scene.instantiate() as WardenView
 	view.unit_id = unit.unit_id
+	view.rank = unit.tier
+	view.aura_color = unit.definition.affinity.color
 	view.name = "Warden_%d_%s" % [unit.unit_id, unit.definition.id]
 	warden_layer.add_child(view)
 	var pos := geometry.cell_to_world(unit.cell)
@@ -203,15 +223,19 @@ func _set_hover(cell: Vector2i) -> void:
 func _refresh_tiles() -> void:
 	var placing := flow.mode == PlacementFlow.Mode.CARD_SELECTED
 	var selected_cell := GridModel.NO_CELL
+	var partners: Array[Vector2i] = []
 	if flow.mode == PlacementFlow.Mode.UNIT_SELECTED:
 		var unit := state.get_unit(flow.selected_unit_id)
 		if unit != null:
 			selected_cell = unit.cell
+			partners = state.merge_partners(unit.unit_id)
 	for cell in GridModel.all_cells():
 		var empty := not state.grid.is_occupied(cell)
 		var tile_state := GridView.TileState.NORMAL
 		if cell == selected_cell:
 			tile_state = GridView.TileState.SELECTED
+		elif partners.has(cell):
+			tile_state = GridView.TileState.HOVER_VALID if cell == _hover_cell else GridView.TileState.VALID
 		elif placing and empty:
 			tile_state = GridView.TileState.HOVER_VALID if cell == _hover_cell else GridView.TileState.VALID
 		elif cell == _hover_cell:

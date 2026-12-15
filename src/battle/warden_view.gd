@@ -9,6 +9,20 @@ const CHARGE_RING_SHADER: Shader = preload("res://src/vfx/charge_ring.gdshader")
 const CHARGE_RING_SIZE: float = 2.3
 
 var unit_id: int = 0
+## Merge rank shown on the badge (set before the view enters the tree).
+var rank: int = 1
+## Affinity colour for the aura ring under the Warden.
+var aura_color: Color = Color.WHITE
+
+## Badge colours by rank (1 to 7), so higher ranks stand out.
+const RANK_COLORS: Array[Color] = [
+	Color(0.95, 0.93, 0.88), Color(0.55, 0.95, 0.5), Color(0.45, 0.75, 1.0),
+	Color(0.8, 0.55, 1.0), Color(1.0, 0.65, 0.25), Color(1.0, 0.4, 0.35), Color(1.0, 0.85, 0.3),
+]
+const BADGE_HEIGHT: float = 2.55
+
+var _badge: Label3D
+var _aura: MeshInstance3D
 
 var _selection_ring: MeshInstance3D
 var _model: Node3D
@@ -25,6 +39,8 @@ func _ready() -> void:
 	add_child(_selection_ring)
 	_selection_ring.visible = false
 	_build_charge_ring()
+	_build_aura()
+	_build_badge()
 
 
 func set_selected(selected: bool) -> void:
@@ -73,6 +89,48 @@ func play_attack() -> void:
 	_attack_tween = create_tween()
 	_attack_tween.tween_property(_model, "scale", Vector3(1.08, 0.92, 1.08), 0.05)
 	_attack_tween.tween_property(_model, "scale", Vector3.ONE, 0.1)
+
+
+func get_rank_text() -> String:
+	return _badge.text
+
+
+func _build_badge() -> void:
+	_badge = Label3D.new()
+	_badge.name = "RankBadge"
+	_badge.text = str(rank)
+	_badge.font_size = 72
+	_badge.outline_size = 18
+	_badge.pixel_size = 0.0075
+	_badge.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	_badge.no_depth_test = true
+	_badge.modulate = RANK_COLORS[clampi(rank - 1, 0, RANK_COLORS.size() - 1)]
+	_badge.outline_modulate = Color(0.16, 0.1, 0.04, 0.95)
+	_badge.position = Vector3(0.0, BADGE_HEIGHT, 0.0)
+	_badge.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_badge)
+
+
+## A soft glowing disc of the Warden's affinity under its feet; brighter at
+## higher ranks.
+func _build_aura() -> void:
+	var disc := CylinderMesh.new()
+	disc.top_radius = 0.95
+	disc.bottom_radius = 0.95
+	disc.height = 0.01
+	disc.radial_segments = 32
+	var material := StandardMaterial3D.new()
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	material.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	material.albedo_color = Color(aura_color, clampf(0.12 + 0.05 * rank, 0.15, 0.5))
+	_aura = MeshInstance3D.new()
+	_aura.name = "Aura"
+	_aura.mesh = disc
+	_aura.material_override = material
+	_aura.position = Vector3(0.0, 0.02, 0.0)
+	_aura.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_aura)
 
 
 func _build_charge_ring() -> void:

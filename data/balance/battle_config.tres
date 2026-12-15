@@ -12,3 +12,5 @@ energy_regen_per_second = 5.0
 tick_rate = 30
 projectile_speed = 20.0
 random_seed = 0
+max_rank = 7
+rank_attack_speed_bonus = 0.1
