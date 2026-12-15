@@ -19,6 +19,15 @@ var geometry: GridGeometry
 @onready var camera_rig: CameraRig = $CameraRig
 @onready var hud: BattleHud = $BattleHud
 @onready var combat_presenter: CombatPresenter = $CombatPresenter
+@onready var effects_presenter: EffectsPresenter = $EffectsPresenter
+
+const ATTACK_SOUNDS: Dictionary = {
+	AttackProfile.Kind.BOLT: &"bolt",
+	AttackProfile.Kind.LOBBED: &"lob",
+	AttackProfile.Kind.CHAIN: &"zap",
+	AttackProfile.Kind.PULSE: &"pulse",
+	AttackProfile.Kind.BEAM: &"beam",
+}
 
 var _views: Dictionary = {}  # unit_id -> WardenView
 var _hover_cell: Vector2i = GridModel.NO_CELL
@@ -36,6 +45,14 @@ func _ready() -> void:
 	grid_view.build(geometry)
 	camera_rig.bounds = layout.gameplay_bounds
 	combat_presenter.setup(state, battlefield_view.core_light)
+	effects_presenter.setup(state)
+	state.projectile_fired.connect(func(p: Projectile) -> void: _on_unit_attacked(p.source_unit_id, p.source_definition.attack.kind))
+	state.instant_attack.connect(func(u: WardenUnit, kind: AttackProfile.Kind, _p: PackedVector3Array) -> void: _on_unit_attacked(u.unit_id, kind))
+	state.ability_used.connect(func(u: WardenUnit, _c: Vector3) -> void: Sfx.play(&"ability_%s" % u.definition.id))
+	state.splash.connect(func(_c: Vector3, _r: float, _d: WardenDefinition) -> void: Sfx.play(&"splash"))
+	state.zone_strike.connect(func(_z: GroundZone, _a: Vector3) -> void: Sfx.play(&"thunder"))
+	state.enemy_killed.connect(func(_e: EnemyUnit, _r: int) -> void: Sfx.play(&"kill"))
+	state.core_damaged.connect(func(_h: int, _a: int) -> void: Sfx.play(&"core_hit"))
 
 	state.warden_placed.connect(_on_warden_placed)
 	state.warden_removed.connect(_on_warden_removed)
@@ -44,6 +61,7 @@ func _ready() -> void:
 
 	hud.setup(state, flow, layout, simulation.waves)
 	hud.begin_wave_requested.connect(simulation.waves.begin_now)
+	hud.ability_requested.connect(use_ability)
 	hud.card_pressed.connect(select_card)
 	hud.battlefield_rect_changed.connect(func(_rect: Rect2) -> void: refit_camera())
 	hud.input_surface.tapped.connect(tap_screen)
@@ -59,7 +77,9 @@ func _process(delta: float) -> void:
 	if simulation.ticks != ticks_before:
 		combat_presenter.sync_tick()
 	combat_presenter.interpolate(alpha)
+	_sync_charge()
 	hud.refresh_waves()
+	hud.refresh_ability()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -71,6 +91,14 @@ func _unhandled_input(event: InputEvent) -> void:
 ## Re-frames the camera into the HUD's free rectangle.
 func refit_camera() -> void:
 	camera_rig.fit(get_viewport().get_visible_rect().size, hud.get_free_rect())
+
+
+## Uses a deployed Warden's ability. Returns an ActionResult.Code.
+func use_ability(unit_id: int) -> int:
+	var code := AbilityCaster.cast(state, unit_id)
+	hud.show_toast(ActionResult.describe(code))
+	hud.refresh_ability()
+	return code
 
 
 func select_card(warden_id: StringName) -> int:
@@ -118,6 +146,20 @@ func _is_feedback_worthy(code: int) -> bool:
 	return code == ActionResult.Code.TILE_OCCUPIED or code == ActionResult.Code.NOT_ENOUGH_ENERGY
 
 
+func _sync_charge() -> void:
+	for unit in state.get_units():
+		var view: WardenView = _views.get(unit.unit_id)
+		if view != null:
+			view.set_charge(unit.charge(), unit.is_ability_ready(), unit.definition.affinity.color)
+
+
+func _on_unit_attacked(unit_id: int, kind: AttackProfile.Kind) -> void:
+	var view: WardenView = _views.get(unit_id)
+	if view != null:
+		view.play_attack()
+	Sfx.play(ATTACK_SOUNDS.get(kind, &"bolt"))
+
+
 func _on_warden_placed(unit: WardenUnit) -> void:
 	var view := unit.definition.view_scene.instantiate() as WardenView
 	view.unit_id = unit.unit_id
@@ -127,6 +169,7 @@ func _on_warden_placed(unit: WardenUnit) -> void:
 	pos.y = grid_view.surface_height()
 	view.position = pos
 	view.play_summon()
+	Sfx.play(&"summon")
 	_views[unit.unit_id] = view
 	_refresh_tiles()
 

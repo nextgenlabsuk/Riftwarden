@@ -19,10 +19,25 @@ var _bar_material: ShaderMaterial
 var _previous_position: Vector3
 var _target_position: Vector3
 var _tween: Tween
+var _meshes: Array[MeshInstance3D] = []
+var _status_key: int = -1
+
+## Overlay tints for status effects, strongest first.
+const STATUS_TINTS: Array[Color] = [
+	Color(0.75, 0.92, 1.0, 0.75),  # frozen
+	Color(0.55, 0.4, 0.2, 0.6),    # rooted
+	Color(1.0, 0.45, 0.1, 0.45),   # burning
+	Color(0.4, 1.0, 0.3, 0.4),     # poisoned
+	Color(0.45, 0.75, 1.0, 0.35),  # chilled
+]
+static var _tint_materials: Array[Material] = []
 
 
 func _ready() -> void:
 	_model = get_node_or_null("Model") as Node3D
+	if _model != null:
+		for node in _model.find_children("*", "MeshInstance3D", true, false):
+			_meshes.append(node as MeshInstance3D)
 	_bar_material = ShaderMaterial.new()
 	_bar_material.shader = HEALTH_BAR_SHADER
 	var quad := QuadMesh.new()
@@ -49,6 +64,7 @@ func activate(enemy: EnemyUnit) -> void:
 	global_position = _previous_position
 	_face(enemy.route.direction_at(enemy.distance))
 	set_health(1.0)
+	show_status(enemy)
 
 
 ## Called after each simulation tick with the enemy's new state.
@@ -58,6 +74,45 @@ func sync(enemy: EnemyUnit) -> void:
 	var direction := _target_position - _previous_position
 	if direction.length_squared() > 0.000001:
 		_face(direction)
+	show_status(enemy)
+
+
+## Tints the model by its strongest status effect (or clears the tint).
+func show_status(enemy: EnemyUnit) -> void:
+	var key := -1
+	if enemy.is_frozen():
+		key = 0
+	elif enemy.is_rooted():
+		key = 1
+	elif enemy.is_burning():
+		key = 2
+	elif enemy.is_poisoned():
+		key = 3
+	elif enemy.is_chilled():
+		key = 4
+	if key == _status_key:
+		return
+	_status_key = key
+	var overlay: Material = null if key < 0 else _tint_material(key)
+	for mesh in _meshes:
+		mesh.material_overlay = overlay
+
+
+## Index into STATUS_TINTS currently shown, or -1.
+func get_status_key() -> int:
+	return _status_key
+
+
+static func _tint_material(key: int) -> Material:
+	if _tint_materials.is_empty():
+		for color in STATUS_TINTS:
+			var material := StandardMaterial3D.new()
+			material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			material.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+			material.albedo_color = color
+			_tint_materials.append(material)
+	return _tint_materials[key]
 
 
 ## Smooths movement between ticks (alpha in 0..1).

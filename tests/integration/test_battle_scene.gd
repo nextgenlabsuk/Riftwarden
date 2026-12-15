@@ -21,7 +21,11 @@ func test_scene_builds_battlefield_grid_and_hud() -> void:
 	assert_eq(battle.grid_view.get_children().filter(func(n: Node) -> bool: return n.name.begins_with("Tile_")).size(), 15)
 	assert_eq(battle.hud.cards.size(), 5)
 	assert_not_null(battle.battlefield_view.get_node_or_null("RiftCore"))
-	assert_eq(battle.hud.energy_meter.get_displayed_text(), str(battle.config.starting_energy))
+	# Energy regenerates while the scene settles, so compare with the live value.
+	battle.set_process(false)
+	await wait_frames(2)
+	assert_eq(battle.hud.energy_meter.get_displayed_text(), str(battle.state.economy.current))
+	assert_true(battle.state.economy.current >= battle.config.starting_energy)
 
 
 func test_every_tile_selectable_and_placeable_by_screen_tap() -> void:

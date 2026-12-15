@@ -2,10 +2,10 @@ class_name UiTheme
 extends RefCounted
 ## The Riftwarden interface theme, built in code so it is easy to review.
 
-const PANEL_BG: Color = Color(0.055, 0.07, 0.12, 0.88)
-const PANEL_BORDER: Color = Color(0.36, 0.46, 0.62, 0.65)
-const TEXT: Color = Color(0.92, 0.94, 0.98)
-const TEXT_DIM: Color = Color(0.62, 0.67, 0.76)
+const PANEL_BG: Color = Color(0.085, 0.07, 0.06, 0.9)
+const PANEL_BORDER: Color = Color(0.62, 0.44, 0.24, 0.7)
+const TEXT: Color = Color(0.95, 0.92, 0.86)
+const TEXT_DIM: Color = Color(0.72, 0.66, 0.58)
 const ACCENT: Color = Color(0.36, 0.86, 0.92)
 const GOLD: Color = Color(0.98, 0.82, 0.4)
 const DANGER: Color = Color(1.0, 0.4, 0.35)

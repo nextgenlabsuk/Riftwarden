@@ -14,6 +14,17 @@ signal core_damaged(health: int, amount: int)
 signal projectile_fired(projectile: Projectile)
 signal projectile_finished(projectile: Projectile, hit: bool)
 signal phase_changed(phase: Phase)
+## An instant attack (chain, pulse or beam). points: the Warden's position
+## followed by each enemy hit, in order.
+signal instant_attack(unit: WardenUnit, kind: AttackProfile.Kind, points: PackedVector3Array)
+signal splash(center: Vector3, radius: float, definition: WardenDefinition)
+signal ability_used(unit: WardenUnit, center: Vector3)
+signal zone_started(zone: GroundZone)
+signal zone_ended(zone: GroundZone)
+signal zone_strike(zone: GroundZone, at: Vector3)
+## Total Core shield (Guard + temporary) and its Guard capacity.
+signal core_shield_changed(shield: float, capacity: float)
+signal core_healed(health: int, amount: int)
 
 enum Phase { ACTIVE, CORE_DESTROYED, WAVES_CLEARED }
 
@@ -39,6 +50,16 @@ var _enemies: Array[EnemyUnit] = []
 var _enemies_by_id: Dictionary = {}  # unit_id -> EnemyUnit
 var _projectiles: Array[Projectile] = []
 var _next_entity_id: int = 1
+var _zones: Array[GroundZone] = []
+
+## Regenerating shield from Guard passives (Aegis).
+var guard_shield: float = 0.0
+## Temporary shield from Sanctuary Shield, and its seconds left.
+var bonus_shield: float = 0.0
+var bonus_shield_time: float = 0.0
+## Attack speed bonus for every Warden from Radiant Restoration.
+var global_haste: float = 0.0
+var global_haste_time: float = 0.0
 
 
 func _init(p_config: BattleConfig, p_deck: DeckDefinition, p_layout: BattlefieldLayout) -> void:
@@ -91,6 +112,10 @@ func try_place(warden_id: StringName, cell: Vector2i) -> int:
 	economy.try_spend(definition.summon_cost)
 	grid.place(cell, unit.unit_id)
 	_units[unit.unit_id] = unit
+	if _is_guard(definition):
+		# A new Guard arrives with its shield already raised.
+		guard_shield = minf(guard_shield + definition.passive.magnitude, guard_capacity())
+		_emit_shield()
 	warden_placed.emit(unit)
 	return ActionResult.Code.OK
 
@@ -103,6 +128,9 @@ func remove_unit(unit_id: int) -> int:
 		return ActionResult.Code.UNKNOWN_UNIT
 	grid.clear(unit.cell)
 	_units.erase(unit_id)
+	if _is_guard(unit.definition):
+		guard_shield = minf(guard_shield, guard_capacity())
+		_emit_shield()
 	warden_removed.emit(unit)
 	return ActionResult.Code.OK
 
@@ -161,10 +189,10 @@ func enemy_count() -> int:
 
 ## Applies incoming damage after armour. Kills the enemy (once) at 0 health
 ## and grants its Energy reward. Returns the damage actually dealt.
-func damage_enemy(enemy: EnemyUnit, amount: float, is_crit: bool) -> float:
+func damage_enemy(enemy: EnemyUnit, amount: float, is_crit: bool, ignore_armour: bool = false) -> float:
 	if not enemy.alive:
 		return 0.0
-	var dealt := DamageCalculator.mitigate(amount, enemy.definition.armour)
+	var dealt := amount if ignore_armour else DamageCalculator.mitigate(amount, enemy.definition.armour)
 	dealt = minf(dealt, enemy.health)
 	enemy.health -= dealt
 	enemy_damaged.emit(enemy, dealt, is_crit)
@@ -182,9 +210,19 @@ func enemy_breaches_core(enemy: EnemyUnit) -> void:
 	if not enemy.alive:
 		return
 	_remove_enemy(enemy)
-	var amount := mini(enemy.definition.core_damage, rift_core_health)
+	var incoming := float(enemy.definition.core_damage)
+	var had_shield := shield_total() > 0.0
+	var from_bonus := minf(bonus_shield, incoming)
+	bonus_shield -= from_bonus
+	incoming -= from_bonus
+	var from_guard := minf(guard_shield, incoming)
+	guard_shield -= from_guard
+	incoming -= from_guard
+	var amount := mini(ceili(incoming - 0.000001), rift_core_health)
 	rift_core_health -= amount
 	enemy_reached_core.emit(enemy)
+	if had_shield:
+		_emit_shield()
 	core_damaged.emit(rift_core_health, amount)
 	if rift_core_health <= 0:
 		set_phase(Phase.CORE_DESTROYED)
@@ -212,6 +250,122 @@ func get_projectiles() -> Array[Projectile]:
 func finish_projectile(projectile: Projectile, hit: bool) -> void:
 	_projectiles.erase(projectile)
 	projectile_finished.emit(projectile, hit)
+
+
+## Damages an enemy and applies an optional status effect. Returns the
+## damage dealt.
+func hit_enemy(enemy: EnemyUnit, damage: float, is_crit: bool, effect: StatusEffectDefinition) -> float:
+	if not enemy.alive:
+		return 0.0
+	StatusLogic.apply(enemy, effect)
+	return damage_enemy(enemy, damage, is_crit)
+
+
+## Living enemies within radius of a point (ground plane), in spawn order.
+func enemies_near(center: Vector3, radius: float) -> Array[EnemyUnit]:
+	return Targeting.enemies_near(center, radius, _enemies)
+
+
+# --- Core shield and healing ---------------------------------------------------
+
+func guard_capacity() -> float:
+	var total := 0.0
+	for unit: WardenUnit in _units.values():
+		if _is_guard(unit.definition):
+			total += unit.definition.passive.magnitude
+	return total
+
+
+func guard_regen_per_second() -> float:
+	var total := 0.0
+	for unit: WardenUnit in _units.values():
+		if _is_guard(unit.definition):
+			total += unit.definition.passive.regen_per_second
+	return total
+
+
+func shield_total() -> float:
+	return guard_shield + bonus_shield
+
+
+## Regenerates Guard shields and runs down timed buffs. Called every tick.
+func tick_core_effects(dt: float) -> void:
+	var changed := false
+	var capacity := guard_capacity()
+	if guard_shield < capacity:
+		guard_shield = minf(guard_shield + guard_regen_per_second() * dt, capacity)
+		changed = true
+	if bonus_shield_time > 0.0:
+		bonus_shield_time -= dt
+		if bonus_shield_time <= 0.0:
+			bonus_shield_time = 0.0
+			bonus_shield = 0.0
+			changed = true
+	if global_haste_time > 0.0:
+		global_haste_time -= dt
+		if global_haste_time <= 0.0:
+			global_haste_time = 0.0
+			global_haste = 0.0
+	if changed:
+		_emit_shield()
+
+
+func add_bonus_shield(amount: float, seconds: float) -> void:
+	bonus_shield += amount
+	bonus_shield_time = maxf(bonus_shield_time, seconds)
+	_emit_shield()
+
+
+## Restores Core health up to its maximum. Returns the amount healed.
+func heal_core(amount: int) -> int:
+	var healed := mini(amount, config.rift_core_max_health - rift_core_health)
+	if healed > 0:
+		rift_core_health += healed
+		core_healed.emit(rift_core_health, healed)
+	return healed
+
+
+func add_global_haste(bonus: float, seconds: float) -> void:
+	global_haste = maxf(global_haste, bonus)
+	global_haste_time = maxf(global_haste_time, seconds)
+
+
+## Attack speed multiplier for a Warden: Radiance from orthogonally adjacent
+## Wardens plus any global haste.
+func haste_for(unit: WardenUnit) -> float:
+	var bonus := global_haste
+	for offset: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+		var neighbour := get_unit_at(unit.cell + offset)
+		if neighbour != null and neighbour.definition.passive != null \
+				and neighbour.definition.passive.kind == PassiveDefinition.Kind.RADIANCE:
+			bonus += neighbour.definition.passive.magnitude
+	return 1.0 + bonus
+
+
+func _is_guard(definition: WardenDefinition) -> bool:
+	return definition.passive != null and definition.passive.kind == PassiveDefinition.Kind.GUARD
+
+
+func _emit_shield() -> void:
+	core_shield_changed.emit(shield_total(), guard_capacity())
+
+
+# --- Ground zones --------------------------------------------------------------
+
+func add_zone(source: WardenUnit, ability: AbilityDefinition, center: Vector3) -> GroundZone:
+	var zone := GroundZone.new(_take_entity_id(), source, ability, center)
+	_zones.append(zone)
+	zone_started.emit(zone)
+	return zone
+
+
+func get_zones() -> Array[GroundZone]:
+	return _zones
+
+
+func end_zone(zone: GroundZone) -> void:
+	_zones.erase(zone)
+	zone_ended.emit(zone)
 
 
 # --- Outcome -------------------------------------------------------------------

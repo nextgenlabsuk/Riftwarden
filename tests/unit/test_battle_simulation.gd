@@ -47,9 +47,9 @@ func test_core_destroyed_stops_battle() -> void:
 
 
 func test_warden_kills_enemy_with_exact_hits_and_reward_once() -> void:
-	# Pyra deals 18 per hit (crit chance aside, so use Thorn: 5 dmg, no crit).
+	# Glacien: 10 damage per bolt, no crit, and Chill deals no damage.
 	var sim := _sim(Fixtures.make_waves(Fixtures.make_enemy(23.0, 0.5, 0.0, 7), 1, 1.0, 0))
-	assert_eq(sim.state.try_place(&"thorn", Vector2i(2, 0)), ActionResult.Code.OK)
+	assert_eq(sim.state.try_place(&"glacien", Vector2i(2, 0)), ActionResult.Code.OK)
 	var energy_after_place := sim.state.economy.current
 	var hits: Array[float] = []
 	var kills := [0]
@@ -57,21 +57,21 @@ func test_warden_kills_enemy_with_exact_hits_and_reward_once() -> void:
 	sim.state.enemy_killed.connect(func(_e: EnemyUnit, _r: int) -> void: kills[0] += 1)
 	sim.run_until_over(120.0)
 	assert_eq(kills[0], 1, "killed exactly once")
-	assert_eq(hits, [5.0, 5.0, 5.0, 5.0, 3.0] as Array[float], "23 health: four full hits and a final 3")
+	assert_eq(hits, [10.0, 10.0, 3.0] as Array[float], "23 health: two full hits and a final 3")
 	assert_eq(sim.state.economy.current, energy_after_place + 7, "reward granted once")
 	assert_eq(sim.state.phase, BattleState.Phase.WAVES_CLEARED)
 
 
 func test_armour_reduces_each_hit() -> void:
-	var sim := _sim(Fixtures.make_waves(Fixtures.make_enemy(100.0, 0.3, 4.0), 1, 1.0, 0))
-	sim.state.try_place(&"thorn", Vector2i(2, 0))
+	var sim := _sim(Fixtures.make_waves(Fixtures.make_enemy(1000.0, 0.3, 4.0), 1, 1.0, 0))
+	sim.state.try_place(&"glacien", Vector2i(2, 0))
 	var hits: Array[float] = []
 	sim.state.enemy_damaged.connect(func(_e: EnemyUnit, amount: float, _c: bool) -> void: hits.append(amount))
 	for i in 1500:
 		sim.step()
 	assert_true(hits.size() > 0)
 	for h in hits:
-		assert_almost_eq(h, 1.0, 0.0001, "5 damage minus 4 armour")
+		assert_almost_eq(h, 6.0, 0.0001, "10 damage minus 4 armour")
 
 
 func test_overkill_projectiles_fizzle_without_double_reward() -> void:

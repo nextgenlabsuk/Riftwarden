@@ -1,9 +1,25 @@
 [gd_resource type="Resource" script_class="WardenDefinition" format=3]
 
+[ext_resource type="Resource" path="res://data/effects/burn.tres" id="1_jd35k"]
 [ext_resource type="Resource" path="res://data/affinities/flame.tres" id="1_mn1fk"]
+[ext_resource type="Script" path="res://src/data_types/ability_definition.gd" id="2_papk0"]
 [ext_resource type="Script" path="res://src/data_types/warden_definition.gd" id="2_tc8n3"]
 [ext_resource type="Script" path="res://src/data_types/warden_stats.gd" id="3_gpa8n"]
 [ext_resource type="PackedScene" path="res://assets/placeholder/wardens/ph_pyra.tscn" id="4_jd35k"]
+[ext_resource type="Script" path="res://src/data_types/attack_profile.gd" id="4_o6vhi"]
+
+[sub_resource type="Resource" id="Resource_uwg6i"]
+script = ExtResource("2_papk0")
+charge_attacks = 12
+radius = 3.0
+damage = 60.0
+effect = ExtResource("1_jd35k")
+
+[sub_resource type="Resource" id="Resource_5grhk"]
+script = ExtResource("4_o6vhi")
+kind = 1
+splash_radius = 1.6
+on_hit_effect = ExtResource("1_jd35k")
 
 [sub_resource type="Resource" id="Resource_papk0"]
 script = ExtResource("3_gpa8n")
@@ -17,11 +33,13 @@ crit_multiplier = 1.5
 script = ExtResource("2_tc8n3")
 id = &"pyra"
 display_name = "Pyra"
-role = "Flame damage specialist"
+role = "Lobs fire that splashes and Burns"
 affinity = ExtResource("1_mn1fk")
 summon_cost = 100
 stats = SubResource("Resource_papk0")
-target_priority = 0
+target_priority = 4
+attack = SubResource("Resource_5grhk")
 ability_name = "Inferno Wave"
-ability_description = "Sends a cone of fire along the nearest route, setting the Hollow ablaze."
+ability_description = "Engulfs the densest group in range: heavy fire damage and full Burn on every enemy caught."
+ability = SubResource("Resource_uwg6i")
 view_scene = ExtResource("4_jd35k")

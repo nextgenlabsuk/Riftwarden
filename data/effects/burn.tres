@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="StatusEffectDefinition" format=3]
+
+[ext_resource type="Script" path="res://src/data_types/status_effect_definition.gd" id="1_swyfr"]
+
+[resource]
+script = ExtResource("1_swyfr")
+id = &"burn"
+display_name = "Burn"
+magnitude = 4.0
+max_stacks = 3

@@ -26,16 +26,21 @@ No out-of-battle stamina or energy timers on campaign play.
 
 Each Warden differs in **attack behaviour**, **targeting**, **status effect** and **ability**, not only colour.
 
-| Warden | Affinity | Attack behaviour | Default target | Effect | Ability (charge-triggered) |
+| Warden | Affinity | Attack behaviour | Default target | Effect / passive | Ability (charge-triggered) |
 |---|---|---|---|---|---|
-| Pyra | Flame | Lobbed fireball, small splash radius | Densest cluster | Burn: damage over time, stacks to 3 | **Inferno Wave**: cone of fire along the nearest route segment |
-| Glacien | Frost | Ice shard, single target | First (furthest along route) | Chill: −30% speed; 5 chills = Freeze 1.5 s | **Frozen Ground**: zone that slows heavily for 6 s |
-| Volt | Storm | Lightning that chains to 3 targets, −25% per jump | Closest | High crit chance (20%, ×2) | **Thunderstorm**: random strikes in a radius for 5 s |
-| Thorn | Nature | Thorn volley, low damage, fast | Strongest (highest HP) | Poison: % max-HP damage over time, stacks | **Rooted Dominion**: roots all enemies in an area for 2.5 s |
-| Aegis | Light* | Short-range pulse, low damage | Closest to Core | Guard: absorbs Core damage with a regenerating shield | **Sanctuary Shield**: large temporary Core shield + knockback |
-| Solara | Light | Light beam on enemies; aura on adjacent allies | First | Radiance: +attack speed to orthogonal neighbours | **Radiant Restoration**: heals Core, cleanses disables on all Wardens |
+| Pyra | Flame | Lobbed fireball, 1.6 m splash | Densest group | Burn: 4 dmg/s per stack, stacks to 3, 3 s | **Inferno Wave**: 60 damage + full Burn to every enemy within 3 m of the densest group in range |
+| Glacien | Frost | Ice bolt, single target | First (nearest the Core) | Chill: −30% speed for 2 s; 5 Chills = Freeze 1.5 s | **Frozen Ground**: 3 m zone at the densest group, −70% speed for 6 s |
+| Volt | Storm | Instant lightning, chains 3 jumps (3.5 m), −25% per jump | Closest | 20% crit, ×2 | **Thunderstorm**: 3.5 m zone strikes a random enemy every 0.4 s for 5 s (20 dmg, can crit) |
+| Thorn | Nature | Fast thorn bolts (2.5/s) | Strongest (highest HP) | Poison: 1.5% max HP/s per stack, stacks to 5, 4 s | **Rooted Dominion**: roots every enemy within 3 m of the densest group for 2.5 s |
+| Aegis | Light | Shockwave hitting every enemy within 6 m | First | Guard (passive): +3 regenerating Core shield (1 point / 5 s) | **Sanctuary Shield**: +6 Core shield for 15 s and knocks enemies within 6 m of the Core 4 m back |
+| Solara | Light | Instant light beam | First | Radiance (passive): orthogonal neighbours attack 20% faster | **Radiant Restoration**: heals the Core by 3 and every Warden attacks 40% faster for 6 s |
 
-\* Pending your confirmation (see audit, question 1).
+Rules (Stage 3, all in `src/simulation/`):
+- Abilities charge by attacking (`charge_attacks` in each Warden's data, 10 to 30 attacks). The player triggers a full ability from the Warden panel. Targeted abilities need an enemy in range and keep their charge if there is none.
+- Damage over time ignores armour and is dealt in pulses every 0.5 s. Re-applying an effect refreshes its duration and adds a stack up to the cap.
+- Slows multiply (Chill × Frozen Ground). Freeze and Root stop movement entirely.
+- Breaches hit the temporary shield first, then Guard shields, then the Core.
+- Solara's "cleanse" is deferred to Stage 5, when enemies first get abilities that disable Wardens (KI-017).
 
 ## 4. Resonance Formations (signature system)
 

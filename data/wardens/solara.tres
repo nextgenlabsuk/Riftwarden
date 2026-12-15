@@ -1,9 +1,31 @@
 [gd_resource type="Resource" script_class="WardenDefinition" format=3]
 
+[ext_resource type="Script" path="res://src/data_types/ability_definition.gd" id="1_1yebm"]
 [ext_resource type="Resource" path="res://data/affinities/light.tres" id="1_bw3vv"]
 [ext_resource type="Script" path="res://src/data_types/warden_definition.gd" id="2_h4ojj"]
 [ext_resource type="Script" path="res://src/data_types/warden_stats.gd" id="3_0n2hq"]
+[ext_resource type="Script" path="res://src/data_types/attack_profile.gd" id="3_v0yxg"]
 [ext_resource type="PackedScene" path="res://assets/placeholder/wardens/ph_solara.tscn" id="4_1yebm"]
+[ext_resource type="Script" path="res://src/data_types/passive_definition.gd" id="4_58q3v"]
+
+[sub_resource type="Resource" id="Resource_xt04n"]
+script = ExtResource("1_1yebm")
+kind = 5
+charge_attacks = 15
+duration = 6.0
+magnitude = 3.0
+haste = 0.4
+
+[sub_resource type="Resource" id="Resource_o01an"]
+script = ExtResource("3_v0yxg")
+kind = 4
+
+[sub_resource type="Resource" id="Resource_7gj2b"]
+script = ExtResource("4_58q3v")
+kind = 1
+display_name = "Radiance"
+description = "Wardens on the tiles beside Solara attack 20% faster."
+magnitude = 0.2
 
 [sub_resource type="Resource" id="Resource_v0yxg"]
 script = ExtResource("3_0n2hq")
@@ -17,11 +39,14 @@ crit_multiplier = 1.5
 script = ExtResource("2_h4ojj")
 id = &"solara"
 display_name = "Solara"
-role = "Support specialist"
+role = "Light beam; speeds up neighbouring Wardens"
 affinity = ExtResource("1_bw3vv")
 summon_cost = 100
 stats = SubResource("Resource_v0yxg")
 target_priority = 0
+attack = SubResource("Resource_o01an")
+passive = SubResource("Resource_7gj2b")
 ability_name = "Radiant Restoration"
-ability_description = "Restores the Rift Core and frees every Warden from disabling effects."
+ability_description = "Restores 3 Rift Core health and makes every Warden attack 40% faster for 6 s."
+ability = SubResource("Resource_xt04n")
 view_scene = ExtResource("4_1yebm")
