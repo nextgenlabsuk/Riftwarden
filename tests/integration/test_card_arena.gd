@@ -297,3 +297,21 @@ func test_units_have_the_cartoon_look() -> void:
 			outlined += 1
 			assert_eq(material.diffuse_mode, BaseMaterial3D.DIFFUSE_TOON)
 	assert_true(outlined >= 5, "solid parts are toon shaded and outlined (%d)" % outlined)
+
+
+func test_thrown_balls_bounce_before_they_vanish() -> void:
+	var vfx := arena.vfx
+	var before := vfx.get_child_count()
+	vfx.attack("puffball", Vector3(0, 1.5, 4), Vector3(0, 0.8, -2), Color.GREEN)
+	assert_eq(vfx.get_child_count(), before + 1, "the ball is in flight")
+	var ball := vfx.get_child(vfx.get_child_count() - 1) as Node3D
+	var peak := 0.0
+	for i in 20:
+		await wait_frames(1)
+		if is_instance_valid(ball):
+			peak = maxf(peak, ball.position.y)
+	assert_true(peak > 1.6, "it arcs above the throw height (peak %.2f)" % peak)
+	await get_tree().create_timer(0.6).timeout
+	assert_true(is_instance_valid(ball), "still bouncing after the hit")
+	await get_tree().create_timer(1.0).timeout
+	assert_false(is_instance_valid(ball), "then it is gone")
