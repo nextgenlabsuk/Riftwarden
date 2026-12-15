@@ -119,3 +119,74 @@ func test_boss_tracker_counts_down() -> void:
 	assert_true(CardWaveRunner.is_boss_wave(10))
 	var plan := CardWaveRunner.plan(5)
 	assert_eq(plan.back()["kind"], CardEnemy.KIND_BOSS)
+
+
+func test_units_get_their_figure_and_rank_badge() -> void:
+	var unit := arena.battle.add_unit("ig_clockwork_sentinel", 3, 7)
+	await wait_frames(1)
+	var view := arena.get_unit_view(unit.unit_id)
+	assert_eq(view.rig.figure, "sentinel")
+	assert_true(view.rig.has_part("prop"), "the halberd is a posable part")
+	assert_eq(view.get_badge().rank, 7)
+	assert_eq(view.get_rank_text(), "7")
+
+
+func test_attack_releases_the_unit_effect() -> void:
+	var unit := arena.battle.add_unit("vw_sporeling", 2)
+	var enemy := arena.battle.spawn_enemy(100000.0, 0.0)
+	enemy.progress = 4.0
+	arena._sync_all()
+	await wait_frames(1)
+	var view := arena.get_unit_view(unit.unit_id)
+	view._process(1.0)  # past the summon pop
+	arena.battle.basic_attack(unit, enemy)
+	assert_eq(view.anim.releases, 0, "the pose winds up before the release")
+	for i in 4:
+		view._process(0.05)
+	assert_eq(view.anim.releases, 1)
+	assert_true(arena.vfx.count("puffball") >= 1, "Sporeling lobs a puffball")
+
+
+func test_seraph_keeps_a_channel_beam_while_attacking() -> void:
+	var unit := arena.battle.add_unit("sf_dawnbringer_seraph", 7)
+	var enemy := arena.battle.spawn_enemy(100000.0, 0.0)
+	enemy.progress = 6.0
+	arena._sync_all()
+	await wait_frames(1)
+	var view := arena.get_unit_view(unit.unit_id)
+	view._process(1.0)
+	arena.battle.basic_attack(unit, enemy)
+	view._process(0.02)
+	arena._sync_all()
+	assert_true(arena.vfx.has_channel(unit.unit_id), "beam is on")
+	view._process(UnitAnimState.CHANNEL_HOLD + 0.05)
+	arena._sync_all()
+	assert_false(arena.vfx.has_channel(unit.unit_id), "beam stops when attacks stop")
+
+
+func test_twins_glow_on_tap_and_on_drag() -> void:
+	var a := arena.battle.add_unit("vw_sporeling", 0)
+	var b := arena.battle.add_unit("vw_sporeling", 4)
+	var other := arena.battle.add_unit("ac_bellringer", 2)
+	await wait_frames(1)
+	arena.tap_tile(0)
+	assert_true(arena.get_unit_view(b.unit_id).is_twin_highlighted())
+	assert_false(arena.get_unit_view(other.unit_id).is_twin_highlighted())
+	arena.tap_tile(0)
+	assert_false(arena.get_unit_view(b.unit_id).is_twin_highlighted())
+	arena.begin_drag_screen(arena.tile_to_screen(4))
+	assert_true(arena.get_unit_view(a.unit_id).is_twin_highlighted(), "held unit lights its twin")
+	arena.drag_screen(arena.tile_to_screen(4), arena.tile_to_screen(0))
+	assert_eq(arena.drag_tile, -1)
+
+
+func test_merge_plays_the_golden_burst() -> void:
+	arena.battle.add_unit("sf_dawn_lancer", 5)
+	arena.battle.add_unit("sf_dawn_lancer", 9)
+	await wait_frames(1)
+	var result := arena.merge(5, 9)
+	assert_eq(arena.vfx.count("merge_burst"), 1)
+	var rising := arena.vfx.find_child("MergeRank", true, false) as RankBadge
+	assert_not_null(rising, "the new rank number rises from the tile")
+	assert_eq(rising.rank, result.merge_rank)
+	assert_true(Sfx.service().has_event(&"merge_burst"), "merge burst has a sound")
