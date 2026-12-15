@@ -1,0 +1,36 @@
+# Arena art plan
+
+The arena works with no art files: everything is drawn or built in code. Painted
+PNGs make it look like the illustrated mockup. All art must be original.
+
+## Pass 1 (done): HUD, Summon button and board skins
+
+Put these in `res://assets/ui/arena/`. Each one is optional, and a missing file
+falls back to the drawn style. `ArenaSkin` (`src/cards/presentation/arena_skin.gd`)
+lists the names and the 9-slice margins.
+
+| File | Size (suggested) | Used as |
+|---|---|---|
+| `hud_pill.png` | 96×64, 9-slice 24/18 | Trophy and gold pills |
+| `hud_banner.png` | 128×96, 9-slice 28/24/28/28 | Red wave banner |
+| `hud_bar_bg.png`, `hud_bar_fill.png` | 48×24, 9-slice 12/8 | Wave/boss bar |
+| `mana_pill.png` | 128×64, 9-slice 28/20 | Mana readout |
+| `avatar_frame.png` | 128×128 | Gold frame over the portrait |
+| `heart_full.png`, `heart_empty.png` | 64×64 | Gate hearts |
+| `summon_button.png` (+ `_hover`, `_pressed`, `_disabled`) | 500×344 | Summon face per state |
+| `summon_glow.png` | 512×512, soft alpha | Halo behind Summon |
+| `board_tile.png` | 256×256 | Tile tops (3D material) |
+| `board_frame.png` | 512×128, tiles in X | Board frame wood (3D material) |
+
+The board is 3D, so its skins are material textures, not StyleBoxTextures.
+
+## Later passes (planned)
+
+- **Pass 2, island and path landmarks:** texture swaps for grass, cliff and cobble
+  (`assets/environment/island/`), plus portal, gate and tower detail.
+- **Pass 3, comic outline look:** an inverted-hull outline shader and toon
+  shading on units, enemies and props, generated in code.
+- **Pass 4, beams and particles:** brighter attack trails and impact bursts
+  (CardVfx).
+- **Painted portraits and figures:** only if you want hand-drawn characters.
+  That would need production art in `assets/production/`.

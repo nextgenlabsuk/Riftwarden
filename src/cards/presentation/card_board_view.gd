@@ -2,7 +2,10 @@ class_name CardBoardView
 extends GridView
 ## The card arena's 5×3 board: carved sandstone tiles in a dark wooden frame
 ## with gold corner brackets and gold side diamonds. Highlight states work as
-## in GridView. Original procedural art.
+## in GridView. Original procedural art; painted board_tile.png and
+## board_frame.png in res://assets/ui/arena/ replace it when present
+## (see ArenaSkin). The board is 3D, so these are material textures rather
+## than StyleBoxTextures.
 
 const TILE_SHADER: Shader = preload("res://src/vfx/board_tile.gdshader")
 const FRAME_WIDTH: float = 0.7
@@ -26,8 +29,19 @@ func build(p_geometry: GridGeometry) -> void:
 	tile_mesh.size = Vector3(size, TILE_THICKNESS, size)
 	var overlay_mesh := PlaneMesh.new()
 	overlay_mesh.size = Vector2(size * OVERLAY_INSET, size * OVERLAY_INSET)
-	var materials: Array[ShaderMaterial] = []
+	var materials: Array[Material] = []
+	var tile_skin := ArenaSkin.texture("board_tile")
 	for alt in 2:
+		if tile_skin != null:
+			# A painted tile: the box's top face uses one third by one half
+			# of its UV atlas, so scale the UVs to fit one tile there.
+			var painted := StandardMaterial3D.new()
+			painted.albedo_texture = tile_skin
+			painted.albedo_color = Color.WHITE.darkened(0.05 * alt)
+			painted.uv1_scale = Vector3(3.0, 2.0, 1.0)
+			painted.roughness = 0.8
+			materials.append(painted)
+			continue
 		var material := ShaderMaterial.new()
 		material.shader = TILE_SHADER
 		material.set_shader_parameter("alt", float(alt))
@@ -59,8 +73,9 @@ func _build_frame() -> void:
 	var centre := layout.grid_center
 	var top := centre.y
 	var wood := StandardMaterial3D.new()
-	wood.albedo_color = Color(0.5, 0.32, 0.18)
-	wood.albedo_texture = EnvironmentMaterials.make(EnvironmentMaterials.Surface.ROCK).albedo_texture
+	var frame_skin := ArenaSkin.texture("board_frame")
+	wood.albedo_color = Color.WHITE if frame_skin != null else Color(0.5, 0.32, 0.18)
+	wood.albedo_texture = frame_skin if frame_skin != null else EnvironmentMaterials.make(EnvironmentMaterials.Surface.ROCK).albedo_texture
 	wood.uv1_triplanar = true
 	wood.uv1_world_triplanar = true
 	wood.uv1_scale = Vector3(0.25, 1.4, 0.25)

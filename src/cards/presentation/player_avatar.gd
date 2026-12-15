@@ -48,6 +48,9 @@ func _draw() -> void:
 		draw_circle(c + Vector2(r * x, -r * 0.12), r * 0.045, Color(0.15, 0.1, 0.08))
 	# Gold clasp.
 	draw_circle(c + Vector2(0, r * 0.25), r * 0.08, Color(1.0, 0.8, 0.3))
+	var frame := ArenaSkin.texture("avatar_frame")
+	if frame != null:
+		draw_texture_rect(frame, Rect2(Vector2.ZERO, size), false)
 	# Level shield in the corner.
 	var s := size.x * 0.34
 	var o := Vector2(size.x - s * 0.85, size.y - s * 0.95)
