@@ -17,13 +17,17 @@ This document covers the faction card system built from `data/cards/character_ca
 | 5×3 board and tile modifiers | `src/cards/combat/card_board.gd` |
 | Enemy statuses | `src/cards/combat/card_enemy.gd` |
 | Player profile, quests, shop, card text | `src/meta/*.gd` |
+| Card levels and upgrades | `src/meta/card_progression.gd` |
+| Chests (shop + timed slots) | `src/meta/chest_system.gd` |
+| Trophy Road milestones | `src/meta/trophy_road.gd`, `data/progression/trophy_road.json` |
+| Leaderboards (mock) | `src/meta/leaderboard.gd` |
 | Portrait menu and unit inspector | `src/meta/main_menu.gd`, `src/meta/ui/*.gd`, `scenes/main_menu.tscn` |
 
 Run the console check with `godot --headless --path . -s res://tools/card_stats_demo.gd`.
 
 ## Rules
 
-- **Stats.** Damage is `base × (1 + 0.15 × (power − 1)) × damage_per_rank^(rank − 1)`. Attack speed is `base × speed_per_rank^(rank − 1)`.
+- **Stats.** Damage is `base × (1 + 0.15 × (power − 1)) × (1 + 0.10 × (level − 1)) × damage_per_rank^(rank − 1)`. Attack speed is `base × (1 + 0.05 × (level − 1)) × speed_per_rank^(rank − 1)`. Level is the card's collection level from the Deck tab; it is fixed for the match.
   - Rank runs from 1 to 7 and power from 1 to 5. Power level 1 adds nothing, and level 5 adds +60%.
   - Abilities scale their flat numbers (crater damage, poison per second and so on) by the same multiplier.
 - **Summon.** A summon costs 10 Mana, and each one after that costs 10 more. It places a random rank 1 card from the 5-card deck on a random empty tile.
@@ -73,6 +77,20 @@ The JSON and the project rules leave the following open, so each is a placeholde
 - **Wave plan.** There are 15 waves. HP is 70 × 1.22^(wave − 1), elites have 2.5× HP, and saboteurs appear from wave 3. The JSON has no wave data.
 - **Kill rewards.** Normal enemies give 10 Mana, elites and saboteurs 15, minibosses 60 and bosses 150.
 - **Battle results.** A win gives +30 trophies and 120 gold, and a loss costs 10 trophies.
+
+## Out-of-game menus
+
+Six tabs: Battle (Trophy Road), Deck, Shop, Clan, Quests, Events. The menu shows the display title "Aetheria: Clash of Factions"; the project keeps the Riftwarden name.
+
+- **Trophy Road (Battle tab).** A scrolling path up the left side with a card per node, lowest trophies at the bottom; it opens scrolled to the player's marker. Reward milestones (gold, gems, cards, chests) come from `data/progression/trophy_road.json` and are claimed once each. Stage nodes are drawn from `PlayerProfile.ARENAS`, which the world-stages work owns, so the stage names and thresholds follow that list. The header shows the trophy tally and the stage; the footer holds the 5-card deck preview and the BATTLE button.
+- **Card levels.** Cards start at level 1 when unlocked (0 = locked). Extra copies are spare copies. Upgrading spends copies + gold. Each level above 1 adds +10% damage and +5% attack speed. Max level 10. *Custom addition:* the copy and gold tables in `CardProgression`.
+- **Deck header.** Average card level (Luke chose this over an average Mana cost, since every summon costs the same) and a faction balance badge (Pure / focus / Balanced / Mixed, display only).
+- **Inspector.** The portrait is the unit's in-game 3D model (`UnitPortrait` renders `CardUnitView` in its own viewport), so it follows the unit art. It shows lore (`data/cards/card_lore.json`, *custom addition*, original text), role tags, level and copies, the upgrade cost and button, and stats for ranks 1–7 at the card's level.
+- **Shop.** Four daily deals rotate at midnight: three card bundles from three factions (gold) and one gold deal (gems). Chests: Bronze, Gold and one per faction. Bought chests open at once. Chests earned from battle wins (Bronze) and the Trophy Road go into 4 slots and unlock on a timer, one at a time; gems skip the rest (1 per 10 min). *Custom addition:* timers, contents, odds and prices.
+- **Clan tab.** Global and per-faction leaderboards by trophies, plus faction standings. *Mock data:* there's no backend, so the other 80 players are generated from a fixed seed; the player's own trophies are real. The player's faction is the one with most cards in the deck. Joining clans needs online play and is not built.
+- **Save migration.** Old saves stored total copies per card; on load the first copy becomes level 1 and the rest become spare copies.
+
+Screenshots are in `docs/screenshots/menus/`.
 
 ## Menu notes
 

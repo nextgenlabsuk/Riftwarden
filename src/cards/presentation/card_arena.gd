@@ -58,6 +58,8 @@ func _ready() -> void:
 	var seed_value := random_seed if random_seed != 0 else randi()
 	battle = CardBattle.new(registry, deck, seed_value)
 	battle.lane_count = maxi(layout.routes.size(), 1)
+	if profile != null:
+		battle.factory.card_levels = profile.card_levels_for(deck)
 	waves = CardWaveRunner.new(battle, wave_count)
 	geometry = GridGeometry.new(layout)
 	for points in layout.routes:
@@ -350,8 +352,11 @@ func _end(victory: bool) -> void:
 		profile.trophies = maxi(profile.trophies + (WIN_TROPHIES if victory else LOSS_TROPHIES), 0)
 		if victory:
 			profile.add_currency(WIN_GOLD, 0)
+		var chest := profile.grant_chest(ChestSystem.BRONZE) if victory else ""
 		profile.changed.emit()
 		detail += "\nTrophies %+d%s" % [WIN_TROPHIES if victory else LOSS_TROPHIES, ("  ·  Gold +%d" % WIN_GOLD) if victory else ""]
+		if not chest.is_empty():
+			detail += "\n%s earned" % ChestSystem.chest_name(chest)
 	hud.show_result(victory, detail)
 	finished.emit(victory)
 

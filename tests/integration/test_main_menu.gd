@@ -44,7 +44,9 @@ func test_five_tabs_switch_pages() -> void:
 	menu.show_tab(0, false)
 	assert_not_null(_page(0).find_child("ArenaBanner", true, false))
 	assert_not_null(_page(0).find_child("TrophyBar", true, false))
-	assert_true((_page(0).find_child("PvPDuel", true, false) as Button).disabled, "not built yet, so not pretending")
+	assert_not_null(_page(0).find_child("TrophyTally", true, false))
+	assert_not_null(_page(0).find_child("BattleButton", true, false))
+	assert_null(_page(0).get_node("Scroll").find_child("BattleButton", true, false), "battle button stays put while the road scrolls")
 	assert_eq(_page(0).find_child("DeckStrip", true, false).get_child_count(), 5)
 
 
@@ -92,16 +94,17 @@ func test_locked_card_cannot_join_the_deck() -> void:
 
 func test_quest_claim_button_pays_out() -> void:
 	menu.quests.record("crater_detonated", 10)
-	menu.show_tab(3, false)
+	var quests_tab := menu.tab_index("Quests")
+	menu.show_tab(quests_tab, false)
 	await wait_frames(1)
-	var row := _page(3).find_child("Quest_d_craters", true, false)
+	var row := _page(quests_tab).find_child("Quest_d_craters", true, false)
 	var claim := row.find_child("Claim", true, false) as Button
 	assert_false(claim.disabled)
 	var gold := menu.profile.gold
 	claim.pressed.emit()
 	assert_eq(menu.profile.gold, gold + 150)
 	await wait_frames(1)
-	claim = _page(3).find_child("Quest_d_craters", true, false).find_child("Claim", true, false) as Button
+	claim = _page(quests_tab).find_child("Quest_d_craters", true, false).find_child("Claim", true, false) as Button
 	assert_true(claim.disabled)
 	assert_eq(claim.text, "Claimed")
 
@@ -110,7 +113,97 @@ func test_shop_and_events_tabs_build() -> void:
 	menu.show_tab(2, false)
 	await wait_frames(1)
 	assert_eq(_page(2).find_child("Deals", true, false).get_child_count(), 4)
-	assert_eq(_page(2).find_child("Chests", true, false).get_child_count(), 4)
-	menu.show_tab(4, false)
+	assert_eq(_page(2).find_child("Chests", true, false).get_child_count(), 6)
+	assert_eq(_page(2).find_child("ChestSlots", true, false).get_child_count(), PlayerProfile.CHEST_SLOTS)
+	menu.show_tab(menu.tab_index("Events"), false)
 	await wait_frames(1)
-	assert_not_null(_page(4).find_child("FactionClash", true, false))
+	assert_not_null(_page(menu.tab_index("Events")).find_child("FactionClash", true, false))
+
+
+func test_trophy_road_claim_button() -> void:
+	menu.profile.trophies = 60
+	menu.show_tab(0, false)
+	await wait_frames(2)
+	var road := _page(0).find_child("TrophyRoad", true, false) as TrophyRoadView
+	assert_not_null(road)
+	assert_not_null(road.find_child("Stage_" + str(TrophyRoad.stages()[0]["id"]), true, false))
+	var claim := road.find_child("Milestone_road_25", true, false).find_child("Claim", true, false) as Button
+	assert_not_null(claim)
+	assert_null(road.find_child("Milestone_road_100", true, false).find_child("Claim", true, false), "not reached")
+	var gold := menu.profile.gold
+	claim.pressed.emit()
+	assert_eq(menu.profile.gold, gold + 100)
+	await wait_frames(1)
+	road = _page(0).find_child("TrophyRoad", true, false) as TrophyRoadView
+	assert_null(road.find_child("Milestone_road_25", true, false).find_child("Claim", true, false), "claimed")
+
+
+func test_deck_header_badges_and_level_tiles() -> void:
+	menu.profile.add_card("vw_sporeling", 2)
+	menu.show_tab(1, false)
+	await wait_frames(1)
+	assert_not_null(_page(1).find_child("AvgLevel", true, false))
+	var balance := _page(1).find_child("FactionBalance", true, false)
+	assert_eq((balance.get_child(0) as Label).text, "Balanced", "starter deck spans all four factions")
+	var grid := _page(1).find_child("CollectionGrid", true, false)
+	for tile: CardTile in grid.get_children():
+		if tile.card_id == "vw_sporeling":
+			assert_eq(tile.level, 1)
+			assert_eq(tile.copies, 2)
+			assert_eq(tile.needed, 2)
+			assert_true(tile.upgradable)
+
+
+func test_inspector_upgrade_button_levels_up() -> void:
+	menu.profile.add_card("vw_sporeling", 2)
+	var inspector := menu.inspect("vw_sporeling")
+	await wait_frames(2)
+	assert_not_null(inspector.find_child("Lore", true, false))
+	assert_not_null(inspector.find_child("Portrait", true, false))
+	assert_eq(inspector.find_child("RankTable", true, false).get_child_count(), 4 * 8, "header and 7 ranks")
+	assert_eq((inspector.find_child("Copies", true, false) as Label).text, "Cards: 2/2 to upgrade")
+	var damage := (inspector.find_child("Stat_Damage", true, false) as Label).text
+	(inspector.find_child("Upgrade", true, false) as Button).pressed.emit()
+	await wait_frames(1)
+	assert_eq(menu.profile.level("vw_sporeling"), 2)
+	assert_true((inspector.find_child("Stat_Damage", true, false) as Label).text != damage, "stats follow the level")
+	var button := inspector.find_child("Upgrade", true, false) as Button
+	assert_true(button.disabled)
+	assert_eq(button.text, "Need more cards")
+
+
+func test_chest_slot_unlock_and_open() -> void:
+	var now := [5000.0]
+	menu.clock = func() -> float: return now[0]
+	menu.profile.grant_chest(ChestSystem.BRONZE)
+	menu.show_tab(2, false)
+	await wait_frames(1)
+	var slot := _page(2).find_child("Slot0", true, false)
+	var action := slot.find_child("Action", true, false) as Button
+	assert_eq(action.text, "Unlock")
+	action.pressed.emit()
+	await wait_frames(1)
+	now[0] += 1000.0
+	menu.show_tab(2, false)
+	await wait_frames(1)
+	action = _page(2).find_child("Slot0", true, false).find_child("Action", true, false) as Button
+	assert_eq(action.text, "Open")
+	action.pressed.emit()
+	await wait_frames(1)
+	assert_eq(menu.profile.chests.size(), 0)
+	var reveal := menu.find_child("ChestReveal", false, false) as ChestReveal
+	assert_not_null(reveal)
+	assert_true(reveal.find_child("Cards", true, false).get_child_count() >= 1)
+
+
+func test_leaderboard_tab_scopes() -> void:
+	var clan := menu.tab_index("Clan")
+	menu.show_tab(clan, false)
+	await wait_frames(1)
+	assert_not_null(_page(clan).find_child("PlayerRow", true, false))
+	assert_not_null(_page(clan).find_child("FactionStandings", true, false))
+	(_page(clan).find_child("Scope_Sunforged", true, false) as Button).pressed.emit()
+	await wait_frames(1)
+	assert_eq(menu.board_scope, "Sunforged")
+	var list := _page(clan).find_child("Leaderboard", true, false)
+	assert_true(list.get_child_count() > 0)
