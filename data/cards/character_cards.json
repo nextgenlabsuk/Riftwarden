@@ -1,0 +1,753 @@
+{
+  "schema_version": "1.0.0",
+  "game_genre": "merge_tower_defense",
+  "factions": [
+    "Iron & Gear",
+    "Verdant Wilds",
+    "Abyssal Choir",
+    "Sunforged"
+  ],
+  "rarities": [
+    "Common",
+    "Rare",
+    "Epic",
+    "Legendary"
+  ],
+  "cards": [
+    {
+      "id": "ig_tinkerer_pip",
+      "name": "Tinkerer Pip",
+      "faction": "Iron & Gear",
+      "rarity": "Common",
+      "role": "Support",
+      "sub_roles": [
+        "Grid Utility",
+        "Buff"
+      ],
+      "base_stats": {
+        "attack_damage": 28,
+        "attack_speed": 1.1,
+        "crit_chance": 0.05,
+        "crit_damage": 1.5,
+        "target_priority": "first"
+      },
+      "merge_scaling": {
+        "damage_per_rank": 1.35,
+        "speed_per_rank": 1.15
+      },
+      "ability": {
+        "name": "Quick-Wrench Tuneup",
+        "trigger": "on_interval",
+        "interval_sec": 6.0,
+        "params": {
+          "target": "random_ally",
+          "attack_speed_bonus": 0.25,
+          "duration_sec": 3.5
+        },
+        "merge_bonus": {
+          "trigger": "on_merge",
+          "attack_speed_bonus_add": 0.1,
+          "cleanse_minor_debuff_chance": 0.4
+        }
+      }
+    },
+    {
+      "id": "ig_bellows_brute",
+      "name": "Bellows Brute",
+      "faction": "Iron & Gear",
+      "rarity": "Rare",
+      "role": "DPS",
+      "sub_roles": [
+        "Ramp",
+        "Cleave"
+      ],
+      "base_stats": {
+        "attack_damage": 52,
+        "attack_speed": 0.85,
+        "crit_chance": 0.05,
+        "crit_damage": 1.5,
+        "target_priority": "first"
+      },
+      "merge_scaling": {
+        "damage_per_rank": 1.45,
+        "speed_per_rank": 1.18
+      },
+      "ability": {
+        "name": "Furnace Vent",
+        "trigger": "on_attack_count",
+        "attack_threshold": 5,
+        "params": {
+          "cone_radius": 1.8,
+          "steam_damage_multiplier": 2.2,
+          "cone_angle_deg": 60
+        },
+        "merge_bonus": {
+          "trigger": "on_merge",
+          "attack_threshold_override": 4,
+          "cone_angle_deg": 85
+        }
+      }
+    },
+    {
+      "id": "ig_coil_weaver",
+      "name": "Coil Weaver",
+      "faction": "Iron & Gear",
+      "rarity": "Epic",
+      "role": "Control",
+      "sub_roles": [
+        "Tether",
+        "Slow"
+      ],
+      "base_stats": {
+        "attack_damage": 40,
+        "attack_speed": 1.0,
+        "crit_chance": 0.05,
+        "crit_damage": 1.5,
+        "target_priority": "first"
+      },
+      "merge_scaling": {
+        "damage_per_rank": 1.38,
+        "speed_per_rank": 1.15
+      },
+      "ability": {
+        "name": "Arc Conduit",
+        "trigger": "on_interval",
+        "interval_sec": 8.0,
+        "params": {
+          "linked_tiles": 2,
+          "arc_duration_sec": 4.0,
+          "tick_damage": 30,
+          "slow_percent": 0.3
+        },
+        "merge_bonus": {
+          "trigger": "on_merge",
+          "arc_duration_add_sec": 1.5,
+          "high_rank_micro_stun_sec": 0.5,
+          "min_rank_for_stun": 3
+        }
+      }
+    },
+    {
+      "id": "ig_clockwork_sentinel",
+      "name": "Clockwork Sentinel",
+      "faction": "Iron & Gear",
+      "rarity": "Epic",
+      "role": "DPS",
+      "sub_roles": [
+        "Tempo",
+        "Burst"
+      ],
+      "base_stats": {
+        "attack_damage": 58,
+        "attack_speed": 1.0,
+        "crit_chance": 0.08,
+        "crit_damage": 1.75,
+        "target_priority": "strongest"
+      },
+      "merge_scaling": {
+        "damage_per_rank": 1.48,
+        "speed_per_rank": 1.2
+      },
+      "ability": {
+        "name": "Four-Beat Pendulum",
+        "trigger": "on_attack_count",
+        "attack_threshold": 4,
+        "params": {
+          "slam_damage_multiplier": 2.8,
+          "slam_bonus_crit_chance": 0.35
+        },
+        "merge_bonus": {
+          "trigger": "on_merge",
+          "slam_damage_multiplier_add": 0.6,
+          "splash_radius": 1.2,
+          "splash_damage_ratio": 0.5
+        }
+      }
+    },
+    {
+      "id": "ig_aether_dreadnought",
+      "name": "Aether Dreadnought",
+      "faction": "Iron & Gear",
+      "rarity": "Legendary",
+      "role": "DPS",
+      "sub_roles": [
+        "Board Anchor",
+        "Siege"
+      ],
+      "base_stats": {
+        "attack_damage": 115,
+        "attack_speed": 0.65,
+        "crit_chance": 0.05,
+        "crit_damage": 1.6,
+        "target_priority": "strongest"
+      },
+      "merge_scaling": {
+        "damage_per_rank": 1.55,
+        "speed_per_rank": 1.18
+      },
+      "ability": {
+        "name": "Scorched Crater",
+        "trigger": "on_hit",
+        "params": {
+          "crater_duration_sec": 5.0,
+          "detonation_trigger": [
+            "enemy_stop",
+            "enemy_death"
+          ],
+          "crater_damage": 180,
+          "blast_radius": 1.5
+        },
+        "merge_bonus": {
+          "trigger": "on_merge",
+          "blast_radius_add": 0.5,
+          "miniboss_max_hp_bonus_percent": 0.04
+        }
+      }
+    },
+    {
+      "id": "vw_sporeling",
+      "name": "Sporeling",
+      "faction": "Verdant Wilds",
+      "rarity": "Common",
+      "role": "Control",
+      "sub_roles": [
+        "DoT",
+        "Slow"
+      ],
+      "base_stats": {
+        "attack_damage": 24,
+        "attack_speed": 1.05,
+        "crit_chance": 0.05,
+        "crit_damage": 1.5,
+        "target_priority": "first"
+      },
+      "merge_scaling": {
+        "damage_per_rank": 1.35,
+        "speed_per_rank": 1.15
+      },
+      "ability": {
+        "name": "Puffball Pop",
+        "trigger": "on_hit",
+        "params": {
+          "aoe_radius": 1.0,
+          "poison_dps": 14,
+          "poison_duration_sec": 3.0,
+          "slow_percent": 0.18
+        },
+        "merge_bonus": {
+          "trigger": "on_merge",
+          "bounce_count": 1,
+          "bounce_range": 1.8
+        }
+      }
+    },
+    {
+      "id": "vw_bramble_hound",
+      "name": "Bramble Hound",
+      "faction": "Verdant Wilds",
+      "rarity": "Rare",
+      "role": "DPS",
+      "sub_roles": [
+        "Pack",
+        "Pursuit"
+      ],
+      "base_stats": {
+        "attack_damage": 48,
+        "attack_speed": 1.15,
+        "crit_chance": 0.06,
+        "crit_damage": 1.5,
+        "target_priority": "closest"
+      },
+      "merge_scaling": {
+        "damage_per_rank": 1.44,
+        "speed_per_rank": 1.18
+      },
+      "ability": {
+        "name": "Thorn Lunge",
+        "trigger": "on_cooldown",
+        "cooldown_sec": 4.5,
+        "params": {
+          "lunge_damage_multiplier": 1.6,
+          "bleed_dps_per_stack": 18,
+          "bleed_duration_sec": 4.0,
+          "max_bleed_stacks": 3
+        },
+        "merge_bonus": {
+          "trigger": "on_merge",
+          "max_bleed_stacks_add": 2,
+          "cooldown_reduction_sec": 1.0
+        }
+      }
+    },
+    {
+      "id": "vw_mycelium_sage",
+      "name": "Mycelium Sage",
+      "faction": "Verdant Wilds",
+      "rarity": "Epic",
+      "role": "Economy",
+      "sub_roles": [
+        "Mana",
+        "Synergy"
+      ],
+      "base_stats": {
+        "attack_damage": 34,
+        "attack_speed": 0.95,
+        "crit_chance": 0.05,
+        "crit_damage": 1.5,
+        "target_priority": "first"
+      },
+      "merge_scaling": {
+        "damage_per_rank": 1.32,
+        "speed_per_rank": 1.14
+      },
+      "ability": {
+        "name": "Root Network",
+        "trigger": "on_interval",
+        "interval_sec": 7.0,
+        "params": {
+          "base_mana": 15,
+          "bonus_mana_per_wilds_unit": 5
+        },
+        "merge_bonus": {
+          "trigger": "on_merge",
+          "base_mana_add": 10,
+          "extra_pulse_chance": 0.25
+        }
+      }
+    },
+    {
+      "id": "vw_thornback_pangolin",
+      "name": "Thornback Pangolin",
+      "faction": "Verdant Wilds",
+      "rarity": "Epic",
+      "role": "Control",
+      "sub_roles": [
+        "Armor Shred",
+        "Tank-Buster"
+      ],
+      "base_stats": {
+        "attack_damage": 44,
+        "attack_speed": 0.9,
+        "crit_chance": 0.05,
+        "crit_damage": 1.5,
+        "target_priority": "strongest"
+      },
+      "merge_scaling": {
+        "damage_per_rank": 1.4,
+        "speed_per_rank": 1.16
+      },
+      "ability": {
+        "name": "Shell-Spike Volley",
+        "trigger": "on_interval",
+        "interval_sec": 5.0,
+        "params": {
+          "damage_taken_amplification": 0.2,
+          "debuff_duration_sec": 4.0,
+          "max_stacks": 1
+        },
+        "merge_bonus": {
+          "trigger": "on_merge",
+          "debuff_duration_add_sec": 2.0,
+          "max_stacks_override": 2
+        }
+      }
+    },
+    {
+      "id": "vw_sylvan_archdruid",
+      "name": "Sylvan Archdruid",
+      "faction": "Verdant Wilds",
+      "rarity": "Legendary",
+      "role": "Support",
+      "sub_roles": [
+        "Aura",
+        "Evolution"
+      ],
+      "base_stats": {
+        "attack_damage": 62,
+        "attack_speed": 1.0,
+        "crit_chance": 0.05,
+        "crit_damage": 1.5,
+        "target_priority": "first"
+      },
+      "merge_scaling": {
+        "damage_per_rank": 1.42,
+        "speed_per_rank": 1.18
+      },
+      "ability": {
+        "name": "Living Bark",
+        "trigger": "passive_aura_and_interval",
+        "interval_sec": 8.0,
+        "params": {
+          "adjacent_damage_bonus": 0.18,
+          "shield_target": "lowest_rank_ally",
+          "shield_duration_sec": 5.0
+        },
+        "merge_bonus": {
+          "trigger": "on_shield_break",
+          "post_break_attack_speed_bonus": 0.3,
+          "post_break_duration_sec": 4.0
+        }
+      }
+    },
+    {
+      "id": "ac_bellringer",
+      "name": "Bellringer",
+      "faction": "Abyssal Choir",
+      "rarity": "Common",
+      "role": "Control",
+      "sub_roles": [
+        "Crowd Control"
+      ],
+      "base_stats": {
+        "attack_damage": 26,
+        "attack_speed": 1.0,
+        "crit_chance": 0.05,
+        "crit_damage": 1.5,
+        "target_priority": "first"
+      },
+      "merge_scaling": {
+        "damage_per_rank": 1.35,
+        "speed_per_rank": 1.15
+      },
+      "ability": {
+        "name": "Bronze Toll",
+        "trigger": "on_interval",
+        "interval_sec": 5.5,
+        "params": {
+          "wave_radius": 1.3,
+          "interrupt_duration_sec": 0.45
+        },
+        "merge_bonus": {
+          "trigger": "on_merge",
+          "wave_radius_add": 0.4,
+          "interrupt_duration_add_sec": 0.25
+        }
+      }
+    },
+    {
+      "id": "ac_hex_scribe",
+      "name": "Hex Scribe",
+      "faction": "Abyssal Choir",
+      "rarity": "Rare",
+      "role": "Support",
+      "sub_roles": [
+        "Curse",
+        "Debuff"
+      ],
+      "base_stats": {
+        "attack_damage": 38,
+        "attack_speed": 0.95,
+        "crit_chance": 0.05,
+        "crit_damage": 1.5,
+        "target_priority": "strongest"
+      },
+      "merge_scaling": {
+        "damage_per_rank": 1.38,
+        "speed_per_rank": 1.15
+      },
+      "ability": {
+        "name": "Discordant Rune",
+        "trigger": "on_interval",
+        "interval_sec": 6.0,
+        "params": {
+          "targets_per_cast": 1,
+          "cross_unit_bonus_damage": 0.25,
+          "rune_duration_sec": 5.0
+        },
+        "merge_bonus": {
+          "trigger": "on_merge",
+          "targets_per_cast_override": 2,
+          "rune_duration_add_sec": 2.0
+        }
+      }
+    },
+    {
+      "id": "ac_hollow_cantor",
+      "name": "Hollow Cantor",
+      "faction": "Abyssal Choir",
+      "rarity": "Epic",
+      "role": "DPS",
+      "sub_roles": [
+        "Resonance",
+        "AoE"
+      ],
+      "base_stats": {
+        "attack_damage": 46,
+        "attack_speed": 1.25,
+        "crit_chance": 0.05,
+        "crit_damage": 1.5,
+        "target_priority": "first"
+      },
+      "merge_scaling": {
+        "damage_per_rank": 1.46,
+        "speed_per_rank": 1.18
+      },
+      "ability": {
+        "name": "Acoustic Resonance",
+        "trigger": "on_stack_full",
+        "stacks_required": 6,
+        "params": {
+          "burst_damage": 140,
+          "burst_radius": 1.6
+        },
+        "merge_bonus": {
+          "trigger": "on_merge",
+          "stacks_required_override": 4,
+          "elite_burst_multiplier": 1.5
+        }
+      }
+    },
+    {
+      "id": "ac_rift_shepherd",
+      "name": "Rift Shepherd",
+      "faction": "Abyssal Choir",
+      "rarity": "Epic",
+      "role": "Utility",
+      "sub_roles": [
+        "Board Manipulation"
+      ],
+      "base_stats": {
+        "attack_damage": 42,
+        "attack_speed": 1.0,
+        "crit_chance": 0.05,
+        "crit_damage": 1.5,
+        "target_priority": "first"
+      },
+      "merge_scaling": {
+        "damage_per_rank": 1.38,
+        "speed_per_rank": 1.16
+      },
+      "ability": {
+        "name": "Shadow Pocket",
+        "trigger": "on_merge",
+        "params": {
+          "pull_distance_tiles": 1.5,
+          "target": "frontmost_non_boss"
+        },
+        "merge_bonus": {
+          "trigger": "on_merge",
+          "pull_distance_add_tiles": 0.75,
+          "passive_cooldown_sec": 18.0
+        }
+      }
+    },
+    {
+      "id": "ac_vespers_sovereign",
+      "name": "Vespers Sovereign",
+      "faction": "Abyssal Choir",
+      "rarity": "Legendary",
+      "role": "DPS",
+      "sub_roles": [
+        "Scaling",
+        "Execution"
+      ],
+      "base_stats": {
+        "attack_damage": 85,
+        "attack_speed": 0.9,
+        "crit_chance": 0.08,
+        "crit_damage": 1.75,
+        "target_priority": "strongest"
+      },
+      "merge_scaling": {
+        "damage_per_rank": 1.52,
+        "speed_per_rank": 1.2
+      },
+      "ability": {
+        "name": "Choir Sigil",
+        "trigger": "on_target_mark",
+        "params": {
+          "target": "highest_hp_enemy",
+          "bonus_damage_per_hit_stack": 12,
+          "execute_threshold_percent": 0.12
+        },
+        "merge_bonus": {
+          "trigger": "on_marked_kill",
+          "retarget_delay_sec": 0.2,
+          "mana_on_kill": 25
+        }
+      }
+    },
+    {
+      "id": "sf_censer_bearer",
+      "name": "Censer Bearer",
+      "faction": "Sunforged",
+      "rarity": "Common",
+      "role": "Support",
+      "sub_roles": [
+        "Sustain",
+        "Buff"
+      ],
+      "base_stats": {
+        "attack_damage": 26,
+        "attack_speed": 1.0,
+        "crit_chance": 0.05,
+        "crit_damage": 1.5,
+        "target_priority": "first"
+      },
+      "merge_scaling": {
+        "damage_per_rank": 1.35,
+        "speed_per_rank": 1.15
+      },
+      "ability": {
+        "name": "Purifying Incense",
+        "trigger": "on_interval",
+        "interval_sec": 7.0,
+        "params": {
+          "affected_range": "adjacent",
+          "cleanse_count": 1
+        },
+        "merge_bonus": {
+          "trigger": "on_merge",
+          "interval_reduction_sec": 1.5,
+          "flat_damage_buff": 15,
+          "buff_duration_sec": 3.0
+        }
+      }
+    },
+    {
+      "id": "sf_dawn_lancer",
+      "name": "Dawn Lancer",
+      "faction": "Sunforged",
+      "rarity": "Rare",
+      "role": "DPS",
+      "sub_roles": [
+        "Pierce",
+        "Single-Target"
+      ],
+      "base_stats": {
+        "attack_damage": 64,
+        "attack_speed": 0.9,
+        "crit_chance": 0.07,
+        "crit_damage": 1.65,
+        "target_priority": "first"
+      },
+      "merge_scaling": {
+        "damage_per_rank": 1.46,
+        "speed_per_rank": 1.18
+      },
+      "ability": {
+        "name": "Sun-Lance Pierce",
+        "trigger": "on_hit",
+        "params": {
+          "pierce_targets": 1,
+          "pierce_damage_ratio": 0.65
+        },
+        "merge_bonus": {
+          "trigger": "on_merge",
+          "pierce_damage_ratio_override": 0.9,
+          "boss_crit_chance_bonus": 0.2
+        }
+      }
+    },
+    {
+      "id": "sf_aegis_warden",
+      "name": "Aegis Warden",
+      "faction": "Sunforged",
+      "rarity": "Epic",
+      "role": "Support",
+      "sub_roles": [
+        "Protection",
+        "Anti-Sabotage"
+      ],
+      "base_stats": {
+        "attack_damage": 36,
+        "attack_speed": 0.95,
+        "crit_chance": 0.05,
+        "crit_damage": 1.5,
+        "target_priority": "first"
+      },
+      "merge_scaling": {
+        "damage_per_rank": 1.38,
+        "speed_per_rank": 1.15
+      },
+      "ability": {
+        "name": "Golden Ward",
+        "trigger": "on_interval",
+        "interval_sec": 10.0,
+        "params": {
+          "affected_range": "adjacent",
+          "negate_debuff_charges": 1
+        },
+        "merge_bonus": {
+          "trigger": "on_ward_break",
+          "interval_reduction_sec": 2.5,
+          "counter_bolt_damage": 110
+        }
+      }
+    },
+    {
+      "id": "sf_solar_cartographer",
+      "name": "Solar Cartographer",
+      "faction": "Sunforged",
+      "rarity": "Epic",
+      "role": "Economy",
+      "sub_roles": [
+        "Grid Strategy",
+        "Yield"
+      ],
+      "base_stats": {
+        "attack_damage": 38,
+        "attack_speed": 1.0,
+        "crit_chance": 0.05,
+        "crit_damage": 1.5,
+        "target_priority": "first"
+      },
+      "merge_scaling": {
+        "damage_per_rank": 1.35,
+        "speed_per_rank": 1.15
+      },
+      "ability": {
+        "name": "Star-Line Chart",
+        "trigger": "on_board_event",
+        "event": "unit_merged_on_marked_tile",
+        "params": {
+          "marked_tiles": 2,
+          "shift_interval_sec": 15.0,
+          "mana_refund_percent": 0.3
+        },
+        "merge_bonus": {
+          "trigger": "on_merge",
+          "mana_refund_percent_add": 0.15,
+          "shift_interval_reduction_sec": 4.0
+        }
+      }
+    },
+    {
+      "id": "sf_dawnbringer_seraph",
+      "name": "Dawnbringer Seraph",
+      "faction": "Sunforged",
+      "rarity": "Legendary",
+      "role": "DPS",
+      "sub_roles": [
+        "Beam",
+        "Wave Clear"
+      ],
+      "base_stats": {
+        "attack_damage": 32,
+        "attack_speed": 2.5,
+        "crit_chance": 0.05,
+        "crit_damage": 1.5,
+        "target_priority": "first"
+      },
+      "merge_scaling": {
+        "damage_per_rank": 1.5,
+        "speed_per_rank": 1.15
+      },
+      "ability": {
+        "name": "Searing Beam",
+        "trigger": "continuous_channel",
+        "params": {
+          "beam_width": 0.8,
+          "ramp_per_sec_on_same_target": 0.35,
+          "max_ramp_multiplier": 3.0
+        },
+        "merge_bonus": {
+          "trigger": "on_merge",
+          "ramp_speed_multiplier": 2.0,
+          "scorch_trail_dps": 45,
+          "scorch_trail_duration_sec": 2.5
+        }
+      }
+    }
+  ]
+}
