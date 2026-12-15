@@ -46,6 +46,31 @@ var runes: Array[Dictionary] = []
 var marked_by: int = 0
 var sigil_stacks: int = 0
 
+# --- World roster (data/world/world.json) ----------------------------------------
+## Roster id ("clockwork_scrapper", "golem_chief"); empty for plain test enemies.
+var type_id: String = ""
+var display_name: String = ""
+## Mana for the kill; below 0 means "use the battle's kill_rewards".
+var mana_reward: float = -1.0
+## Fraction of every hit ignored (scrap armour, plating).
+var armor_percent: float = 0.0
+## Damage soaked before hp is touched (Sun-Breaker's barrier).
+var barrier_hp: float = 0.0
+var barrier_max: float = 0.0
+## Below this hp ratio the enemy enrages and moves faster. 0 = never.
+var enrage_below: float = 0.0
+var enrage_speed_multiplier: float = 1.0
+## Shadow Fiend: jumps blink_distance tiles forward every blink_interval s.
+var blink_interval: float = 0.0
+var blink_distance: float = 0.0
+var blink_timer: float = 0.0
+## A boss's behaviour script (BossBehavior), or null.
+var behavior: RefCounted
+
+
+func is_enraged() -> bool:
+	return enrage_below > 0.0 and hp_ratio() < enrage_below
+
 
 func is_boss() -> bool:
 	return kind == KIND_BOSS
@@ -79,7 +104,10 @@ func slow_percent() -> float:
 func current_speed() -> float:
 	if is_stunned():
 		return 0.0
-	return base_speed * (1.0 - slow_percent())
+	var speed := base_speed * (1.0 - slow_percent())
+	if is_enraged():
+		speed *= enrage_speed_multiplier
+	return speed
 
 
 ## Applies a slow or refreshes the same slow id.

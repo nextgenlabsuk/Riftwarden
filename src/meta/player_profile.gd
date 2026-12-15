@@ -11,14 +11,9 @@ signal changed
 const SAVE_PATH := "user://profile.json"
 const DECK_SIZE := 5
 const STARTER_DECK: Array[String] = ["ig_tinkerer_pip", "vw_sporeling", "ac_bellringer", "sf_censer_bearer", "sf_dawn_lancer"]
-## Arena name and the trophies needed to enter it. [Custom addition]
-const ARENAS: Array[Dictionary] = [
-	{"name": "Shattered Crossing", "trophies": 0},
-	{"name": "Emberfall Ridge", "trophies": 400},
-	{"name": "Sunken Choirhall", "trophies": 1000},
-	{"name": "Gearspire Foundry", "trophies": 1800},
-	{"name": "Dawnwatch Summit", "trophies": 3000},
-]
+## World stages as arenas: {"id", "name", "trophies"} (trophies = trophy_min),
+## built from data/world/world.json so the stage list lives in one place.
+static var ARENAS: Array[Dictionary] = _arenas_from_world()
 
 var trophies: int = 0
 var gold: int = 1000
@@ -28,6 +23,9 @@ var cards: Dictionary = {}
 var deck: PackedStringArray = PackedStringArray(STARTER_DECK)
 ## quest id -> progress
 var quest_progress: Dictionary = {}
+## Highest stage index ever reached. Stages stay unlocked after a trophy
+## drop, and each stage's unlock_reward is paid once.
+var highest_stage: int = 0
 var quests_claimed: PackedStringArray = []
 ## Day and week keys the quest progress belongs to; a new key resets it.
 var quest_day: String = ""
@@ -98,6 +96,35 @@ func set_deck_slot(slot: int, card_id: String) -> bool:
 	return true
 
 
+static func _arenas_from_world() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for stage in WorldData.load_default().stages:
+		out.append({"id": str(stage.get("id", "")), "name": str(stage.get("name", "")),
+				"trophies": int(stage.get("trophy_min", 0))})
+	return out
+
+
+## The world stage for the current trophies (see WorldData).
+func current_stage() -> Dictionary:
+	return WorldData.load_default().stage_for_trophies(trophies)
+
+
+## Adds (or removes) trophies, floored at 0. When that reaches a stage
+## never reached before, pays its unlock_reward and returns those stages.
+func add_trophies(amount: int) -> Array[Dictionary]:
+	trophies = maxi(trophies + amount, 0)
+	var world := WorldData.load_default()
+	var reached := world.stage_index_for_trophies(trophies)
+	var unlocked: Array[Dictionary] = []
+	while highest_stage < reached:
+		highest_stage += 1
+		var stage := world.stages[highest_stage]
+		var reward := stage.get("unlock_reward", {}) as Dictionary
+		add_currency(int(reward.get("gold", 0)), int(reward.get("gems", 0)))
+		unlocked.append(stage)
+	return unlocked
+
+
 func arena_index() -> int:
 	var index := 0
 	for i in ARENAS.size():
@@ -127,7 +154,7 @@ func next_arena_trophies() -> int:
 
 func to_dict() -> Dictionary:
 	return {
-		"trophies": trophies, "gold": gold, "gems": gems, "cards": cards, "deck": Array(deck),
+		"trophies": trophies, "highest_stage": highest_stage, "gold": gold, "gems": gems, "cards": cards, "deck": Array(deck),
 		"quest_progress": quest_progress, "quests_claimed": Array(quests_claimed),
 		"quest_day": quest_day, "quest_week": quest_week,
 		"deals_bought": Array(deals_bought), "deals_day": deals_day,
@@ -138,6 +165,7 @@ func to_dict() -> Dictionary:
 static func from_dict(data: Dictionary, registry: CardRegistry) -> PlayerProfile:
 	var profile := create_new(registry)
 	profile.trophies = int(data.get("trophies", profile.trophies))
+	profile.highest_stage = int(data.get("highest_stage", 0))
 	profile.gold = int(data.get("gold", profile.gold))
 	profile.gems = int(data.get("gems", profile.gems))
 	var saved_cards: Dictionary = data.get("cards", {})

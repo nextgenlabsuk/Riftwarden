@@ -10,14 +10,18 @@ func _initialize() -> void:
 func _capture() -> void:
 	var out := "res://build/screenshots/arena.png"
 	var target_wave := 9
+	var stage_id := ""
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--out="):
 			out = arg.trim_prefix("--out=")
 		elif arg.begins_with("--wave="):
 			target_wave = int(arg.trim_prefix("--wave="))
+		elif arg.begins_with("--stage="):
+			stage_id = arg.trim_prefix("--stage=")
 	root.content_scale_size = Vector2i(1920, 1080)
 	var arena := (load("res://scenes/card_arena.tscn") as PackedScene).instantiate() as CardArena
 	arena.random_seed = 7
+	arena.stage_id = stage_id
 	arena.deck = PackedStringArray(["ig_aether_dreadnought", "vw_sporeling", "ac_hex_scribe", "sf_dawnbringer_seraph", "ig_coil_weaver"])
 	root.add_child(arena)
 	arena.set_process(false)
@@ -51,6 +55,15 @@ func _capture() -> void:
 	arena.battle.enemy_leaked.connect(func(_e: CardEnemy) -> void: leaks[0] += 1)
 	for i in 30 * 9:
 		arena.advance_step()
+	if arena.waves.is_boss_wave(target_wave):
+		# Play on until the boss is on the track and has used its mechanic.
+		var steps := 0
+		while steps < 30 * 40 and not arena.battle.living_enemies().any(func(e: CardEnemy) -> bool: return e.is_boss()):
+			arena.advance_step()
+			steps += 1
+		for i in 30 * 6:
+			arena.advance_step()
+			arena.battle.lives = maxi(arena.battle.lives, 1)
 	print("phase ", arena.waves.phase, " kills ", kills[0], " leaks ", leaks[0], " lives ", arena.battle.lives)
 	arena.battle.lives = maxi(arena.battle.lives, 2)
 	var selected := arena.battle.board.all_units()[0]

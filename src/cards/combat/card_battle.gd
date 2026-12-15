@@ -21,6 +21,11 @@ signal shield_broken(holder: CardUnit)
 signal mana_changed(mana: float)
 signal unit_attacked(unit: CardUnit, target: CardEnemy, damage: float, crit: bool)
 signal lives_changed(lives: int)
+## Boss mechanics from data/world/world.json.
+signal tiles_stunned(tiles: PackedInt32Array, boss: CardEnemy)
+signal webs_spawned(tiles: PackedInt32Array, boss: CardEnemy)
+signal boss_healed(boss: CardEnemy, amount: float)
+signal damage_absorbed(enemy: CardEnemy, amount: float)
 
 const STEP := 1.0 / 30.0
 ## Saboteur enemies are a [custom addition]: the JSON has wards, shields and
@@ -126,9 +131,9 @@ func try_spawn() -> CardUnit:
 	if mana < spawn_cost:
 		last_error = "Not enough mana."
 		return null
-	var empty := board.empty_tiles()
+	var empty := board.summonable_tiles()
 	if empty.is_empty():
-		last_error = "The board is full."
+		last_error = "The board is full." if board.empty_tiles().is_empty() else "Webs cover every free tile."
 		return null
 	var tile := empty[rng.randi_range(0, empty.size() - 1)]
 	var card_id := deck[rng.randi_range(0, deck.size() - 1)]
@@ -226,7 +231,10 @@ func add_mana(amount: float) -> void:
 
 # --- Enemies -----------------------------------------------------------------
 
-func spawn_enemy(hp: float, speed: float = 1.0, kind: String = CardEnemy.KIND_NORMAL, progress: float = 0.0) -> CardEnemy:
+## Adds an enemy at `progress`. Pass emit = false to configure it (see
+## WorldEnemies) before emitting enemy_spawned yourself.
+func spawn_enemy(hp: float, speed: float = 1.0, kind: String = CardEnemy.KIND_NORMAL, progress: float = 0.0,
+		emit: bool = true) -> CardEnemy:
 	var enemy := CardEnemy.new()
 	enemy.enemy_id = _next_enemy_id
 	_next_enemy_id += 1
@@ -238,7 +246,8 @@ func spawn_enemy(hp: float, speed: float = 1.0, kind: String = CardEnemy.KIND_NO
 	enemy.sabotage_cooldown = SABOTAGE_INTERVAL
 	enemy.lane = (enemy.enemy_id - 1) % maxi(lane_count, 1)
 	enemies.append(enemy)
-	enemy_spawned.emit(enemy)
+	if emit:
+		enemy_spawned.emit(enemy)
 	return enemy
 
 
@@ -325,9 +334,11 @@ func enemies_behind(target: CardEnemy, count: int) -> Array[CardEnemy]:
 	return list.slice(0, count)
 
 
-## Deals damage after crits, amplification and runes. Returns damage dealt.
+## Deals damage after crits, amplification and runes, then the boss's
+## modifier, armour and barrier. `tag` names special damage (&"pierce").
+## Returns damage dealt to hp.
 func deal_damage(enemy: CardEnemy, amount: float, source: CardUnit, can_crit: bool = false,
-		extra_crit: float = 0.0, source_id: int = 0) -> float:
+		extra_crit: float = 0.0, source_id: int = 0, tag: StringName = &"") -> float:
 	last_hit_crit = false
 	if enemy == null or not enemy.alive or amount <= 0.0:
 		return 0.0
@@ -336,6 +347,15 @@ func deal_damage(enemy: CardEnemy, amount: float, source: CardUnit, can_crit: bo
 		amount *= source.stats.crit_damage
 		last_hit_crit = true
 	amount *= enemy.damage_taken_multiplier(attacker_id)
+	if enemy.behavior != null:
+		amount = (enemy.behavior as BossBehavior).modify_damage(amount, tag)
+	amount *= 1.0 - enemy.armor_percent
+	if enemy.barrier_hp > 0.0:
+		var soaked := minf(enemy.barrier_hp, amount)
+		enemy.barrier_hp -= soaked
+		amount -= soaked
+	if amount <= 0.0:
+		return 0.0
 	var dealt := minf(amount, enemy.hp)
 	enemy.hp -= amount
 	if source != null:
@@ -358,7 +378,11 @@ func pull_back(enemy: CardEnemy, distance: float) -> void:
 func _kill(enemy: CardEnemy, killer: CardUnit) -> void:
 	enemy.alive = false
 	enemy.hp = 0.0
-	add_mana(float(kill_rewards.get(enemy.kind, mana_per_kill)))
+	var reward := enemy.mana_reward if enemy.mana_reward >= 0.0 else float(kill_rewards.get(enemy.kind, mana_per_kill))
+	add_mana(reward)
+	for other in living_enemies():
+		if other.behavior != null:
+			(other.behavior as BossBehavior).on_other_enemy_died(enemy)
 	dispatcher.enemy_killed(enemy, killer)
 	enemy_killed.emit(enemy, killer)
 	_detonate_craters_at(enemy)
@@ -419,12 +443,18 @@ func step(delta: float) -> void:
 		return
 	time += delta
 	var units := board.all_units()
+	board.tick_tile_effects(delta)
 	for unit in units:
 		unit.tick_effects(delta)
+		if board.has_web(unit.tile_index):
+			var web := board.webs[unit.tile_index] as Dictionary
+			unit.add_debuff("webbed", delta * 2.0, float(web["attack_speed_multiplier"]))
 	_tick_tethers(delta)
 	for unit in units:
 		if board.unit_at(unit.tile_index) != unit:
 			continue  # merged away during this step
+		if board.is_tile_stunned(unit.tile_index):
+			continue  # Golem Chief stun: no attacks or abilities
 		dispatcher.tick_unit(unit, delta)
 		_tick_attack(unit, delta)
 	_tick_enemies(delta)
@@ -495,6 +525,13 @@ func _tick_enemies(delta: float) -> void:
 			continue
 		enemy.tick_statuses(delta)
 		enemy.progress += enemy.current_speed() * delta
+		if enemy.blink_interval > 0.0 and not enemy.is_stunned():
+			enemy.blink_timer -= delta
+			if enemy.blink_timer <= 0.0:
+				enemy.blink_timer += enemy.blink_interval
+				enemy.progress += enemy.blink_distance
+		if enemy.behavior != null:
+			(enemy.behavior as BossBehavior).tick(delta)
 		if enemy.kind == CardEnemy.KIND_SABOTEUR:
 			enemy.sabotage_cooldown -= delta
 			if enemy.sabotage_cooldown <= 0.0:
@@ -515,18 +552,26 @@ func sabotage(saboteur: CardEnemy, forced_victim: CardUnit = null) -> CardUnit:
 	if units.is_empty():
 		return null
 	var victim := forced_victim if forced_victim != null else units[rng.randi_range(0, units.size() - 1)]
+	if block_board_attack(victim, saboteur):
+		return victim
+	victim.add_debuff("jammed", JAM_DURATION, JAM_SPEED_MULTIPLIER)
+	return victim
+
+
+## An enemy attack on a unit (jam, tile stun). A ward on its tile or a
+## shield on the unit takes it instead (wards first). True when blocked.
+func block_board_attack(victim: CardUnit, attacker: CardEnemy) -> bool:
 	var ward_source := board.consume_ward(victim.tile_index)
 	if ward_source >= 0:
 		ward_broken.emit(victim.tile_index)
-		dispatcher.ward_broken(victim.tile_index, ward_source, saboteur)
-		return victim
+		dispatcher.ward_broken(victim.tile_index, ward_source, attacker)
+		return true
 	if victim.has_shield():
 		var shield_source := victim.break_shield()
 		shield_broken.emit(victim)
 		dispatcher.shield_broken(victim, shield_source)
-		return victim
-	victim.add_debuff("jammed", JAM_DURATION, JAM_SPEED_MULTIPLIER)
-	return victim
+		return true
+	return false
 
 
 func _tick_hazards(delta: float) -> void:

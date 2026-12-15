@@ -109,13 +109,20 @@ func test_enemies_walk_the_island_lanes() -> void:
 
 
 func test_boss_tracker_counts_down() -> void:
-	assert_eq(arena.waves.waves_until_boss(), 5)
-	arena.waves.wave = 3
+	assert_eq(arena.waves.wave_count, 30)
+	assert_eq(arena.waves.waves_until_boss(), 15)
+	assert_eq(arena.waves.next_boss_name(), "Golem Chief")
+	arena.waves.wave = 13
 	arena.waves.phase = CardWaveRunner.Phase.BETWEEN
 	assert_eq(arena.waves.waves_until_boss(), 2)
-	arena.waves.wave = 5
+	arena.waves.wave = 15
 	arena.waves.phase = CardWaveRunner.Phase.FIGHTING
 	assert_eq(arena.waves.waves_until_boss(), 0)
-	assert_true(CardWaveRunner.is_boss_wave(10))
-	var plan := CardWaveRunner.plan(5)
-	assert_eq(plan.back()["kind"], CardEnemy.KIND_BOSS)
+	arena.waves.phase = CardWaveRunner.Phase.BETWEEN
+	assert_eq(arena.waves.next_boss_name(), "The Great Corruptor")
+	assert_true(arena.waves.is_boss_wave(30))
+	assert_eq(arena.waves.plan(15).back()["enemy"], "golem_chief")
+	arena._sync_all()
+	var label := arena.hud.find_child("BossLabel", true, false) as Label
+	assert_true(label.text.begins_with("The Great Corruptor"), label.text)
+	assert_eq((arena.hud.find_child("StageLabel", true, false) as Label).text, "SHATTERED CROSSING")
