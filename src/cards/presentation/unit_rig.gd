@@ -490,18 +490,90 @@ func _make_smoke(at: Vector3, parent: Node3D, color: Color) -> void:
 
 ## Tinkerer Pip: a goggled gnome tinkerer tapping with a wrench-hammer.
 func _build_gnome(body: Node3D) -> void:
-	_sphere(0.36, Vector3(0, 0.42, 0), _mat(_primary, 0.15, 0.6), body, Vector3(1.0, 0.95, 0.9))
-	_box(Vector3(0.42, 0.22, 0.06), Vector3(0, 0.38, 0.32), _mat(_secondary, 0.0, 0.8), body)  # apron
-	var head := _head(0.3, Vector3(0, 0.98, 0), Color(0.98, 0.8, 0.65), body)
-	_cyl(0.0, 0.26, 0.42, Vector3(0, 0.3, -0.03), _mat(_secondary.darkened(0.2)), head, Vector3(-0.25, 0, 0))  # pointed cap
-	_torus(0.06, 0.1, Vector3(-0.11, 0.12, 0.26), _mat(_accent, 0.8, 0.25), head, Vector3(PI / 2, 0, 0))  # goggles
-	_torus(0.06, 0.1, Vector3(0.11, 0.12, 0.26), _mat(_accent, 0.8, 0.25), head, Vector3(PI / 2, 0, 0))
-	var arm := _arm(Vector3(0.36, 0.6, 0.05), body, _primary)
-	_cyl(0.03, 0.03, 0.34, Vector3(0, -0.5, 0.12), _mat(Color(0.5, 0.35, 0.2)), arm, Vector3(PI / 2, 0, 0))
-	_box(Vector3(0.12, 0.1, 0.2), Vector3(0, -0.5, 0.3), _mat(Color(0.7, 0.72, 0.78), 0.9, 0.3), arm)  # hammer head
-	_make_sparks(Vector3(0.4, 0.2, 0.45), body, Color(1.0, 0.8, 0.35))
-	_box(Vector3(0.22, 0.12, 0.16), Vector3(0.4, 0.1, 0.42), _mat(Color(0.3, 0.3, 0.34), 0.8, 0.35), body)  # anvil
-	_muzzle.position = Vector3(0.35, 0.9, 0.3)
+	# Tinkerer Pip, detailed pass (docs/ART_STYLE): a wiry goblin mechanic,
+	# goggles up, leather vest over a work shirt, tool belt, big brass wrench.
+	var skin := Color(0.47, 0.7, 0.27)
+	var leather := Color(0.55, 0.32, 0.17)
+	var shirt := Color(0.93, 0.84, 0.62)
+	var trousers := Color(0.3, 0.33, 0.4)
+	var boot := Color(0.33, 0.2, 0.12)
+	var brass := Color(0.92, 0.68, 0.24)
+	var steel := Color(0.68, 0.72, 0.8)
+	# Boots and legs.
+	for side: float in [-1.0, 1.0]:
+		_sphere(0.1, Vector3(side * 0.11, 0.07, 0.04), _mat(boot, 0.0, 0.5), body, Vector3(1.0, 0.75, 1.45))
+		_cyl(0.075, 0.085, 0.22, Vector3(side * 0.1, 0.22, 0), _mat(trousers), body)
+		_torus(0.07, 0.1, Vector3(side * 0.1, 0.14, 0), _mat(boot.lightened(0.1)), body)  # boot cuff
+	# Torso: shirt, leather vest panels, belt, buckle, pouch, shoulder pad.
+	_sphere(0.25, Vector3(0, 0.5, 0), _mat(shirt), body, Vector3(1.0, 1.1, 0.82))
+	for side: float in [-1.0, 1.0]:
+		_box(Vector3(0.15, 0.36, 0.07), Vector3(side * 0.12, 0.52, 0.17), _mat(leather, 0.0, 0.55), body, Vector3(0, side * 0.35, 0))
+		_sphere(0.022, Vector3(side * 0.06, 0.6, 0.215), _mat(brass, 0.8, 0.3), body)  # vest studs
+		_sphere(0.022, Vector3(side * 0.06, 0.48, 0.215), _mat(brass, 0.8, 0.3), body)
+	_torus(0.22, 0.27, Vector3(0, 0.34, 0), _mat(leather.darkened(0.25), 0.0, 0.5), body, Vector3.ZERO)  # belt
+	_box(Vector3(0.1, 0.08, 0.04), Vector3(0, 0.34, 0.25), _mat(brass, 0.85, 0.25), body)  # buckle
+	_box(Vector3(0.11, 0.12, 0.08), Vector3(-0.24, 0.3, 0.08), _mat(leather, 0.0, 0.6), body, Vector3(0, -0.6, 0))  # pouch
+	_cyl(0.015, 0.015, 0.14, Vector3(-0.27, 0.36, -0.06), _mat(steel, 0.9, 0.3), body, Vector3(0.3, 0, 0.2))  # screwdriver
+	_sphere(0.12, Vector3(-0.25, 0.7, 0), _mat(trousers.lightened(0.1), 0.7, 0.35), body, Vector3(1.1, 0.55, 1.0))  # shoulder pad
+	for i in 3:
+		_sphere(0.018, Vector3(-0.27 + i * 0.03, 0.75, 0.08), _mat(brass, 0.85, 0.25), body)  # rivets
+	# Head: big ears, long nose, grin, brows, goggles up, hair tufts.
+	var head := _pivot("head", Vector3(0, 0.95, 0.02), body)
+	_sphere(0.26, Vector3.ZERO, _mat(skin, 0.0, 0.7), head, Vector3(1.05, 0.95, 0.95))
+	for side: float in [-1.0, 1.0]:
+		var ear := _pivot("ear_" + ("l" if side < 0 else "r"), Vector3(side * 0.22, 0.04, -0.02), head)
+		_cyl(0.0, 0.09, 0.38, Vector3(side * 0.17, 0.05, 0), _mat(skin, 0.0, 0.7), ear, Vector3(0, 0, -side * 1.25))
+		_cyl(0.0, 0.05, 0.26, Vector3(side * 0.15, 0.045, 0.03), _mat(Color(0.95, 0.6, 0.55), 0.0, 0.7), ear, Vector3(0, 0, -side * 1.25))
+	_face(head, 0.26, skin, Color(0.85, 0.55, 0.12), "grin")
+	_sphere(0.07, Vector3(0, -0.02, 0.27), _mat(skin.darkened(0.08), 0.0, 0.7), head, Vector3(0.9, 0.8, 1.5))  # nose
+	for side: float in [-1.0, 1.0]:
+		_torus(0.055, 0.085, Vector3(side * 0.09, 0.2, 0.2), _mat(brass, 0.85, 0.25), head, Vector3(PI / 2 - 0.5, 0, 0))
+		_sphere(0.058, Vector3(side * 0.09, 0.2, 0.2), _mat(Color(0.45, 0.85, 1.0), 0.2, 0.15), head, Vector3(1.0, 1.0, 0.45))
+	for i in 3:
+		_cyl(0.0, 0.035, 0.14, Vector3(-0.06 + i * 0.06, 0.27, -0.06), _mat(Color(0.25, 0.15, 0.1)), head, Vector3(-0.4, 0, (i - 1) * 0.35))
+	# Wrench arm (posable "arm"): sleeve, glove, big brass wrench over the shoulder.
+	var arm := _pivot("arm", Vector3(0.27, 0.68, 0.02), body)
+	_cyl(0.06, 0.07, 0.3, Vector3(0, -0.15, 0), _mat(shirt), arm)
+	_sphere(0.085, Vector3(0, -0.32, 0.02), _mat(skin, 0.0, 0.7), arm)
+	var wrench := _pivot("prop", Vector3(0, -0.32, 0.04), arm)
+	_cyl(0.05, 0.055, 0.62, Vector3(0, 0.22, 0), _mat(steel.darkened(0.25), 0.9, 0.3), wrench, Vector3(0, 0, -0.35))
+	_torus(0.06, 0.12, Vector3(0.18, 0.5, 0), _mat(brass, 0.9, 0.25), wrench, Vector3(PI / 2, 0, -0.35))
+	_box(Vector3(0.09, 0.06, 0.06), Vector3(0.23, 0.6, 0), _mat(brass, 0.9, 0.25), wrench, Vector3(0, 0, -0.35))
+	_cyl(0.045, 0.045, 0.14, Vector3(-0.03, -0.06, 0), _mat(leather), wrench, Vector3(0, 0, -0.35))  # grip
+	# Free arm resting on the belt.
+	var off := _pivot("arm_l", Vector3(-0.27, 0.66, 0.02), body)
+	_cyl(0.06, 0.07, 0.28, Vector3(0, -0.14, 0), _mat(shirt), off, Vector3(0, 0, -0.25))
+	_sphere(0.08, Vector3(-0.07, -0.29, 0.03), _mat(skin, 0.0, 0.7), off)
+	_make_sparks(Vector3(0.4, 0.9, 0.3), body, Color(1.0, 0.8, 0.35))
+	_muzzle.position = Vector3(0.35, 1.0, 0.3)
+
+
+## An expressive cartoon face on a head pivot: whites, coloured iris, pupil,
+## two highlights, brows and a mouth. mood: "grin", "calm", "fierce".
+func _face(head: Node3D, radius: float, skin: Color, iris: Color, mood: String = "calm") -> void:
+	var white := _mat(Color(0.98, 0.97, 0.94), 0.0, 0.4)
+	var iris_mat := _mat(iris, 0.0, 0.35)
+	var pupil := _mat(Color(0.07, 0.05, 0.05), 0.0, 0.3)
+	var shine := _mat(Color(1, 1, 1), 0.0, 0.1)
+	var brow := _mat(skin.darkened(0.55), 0.0, 0.7)
+	for side: float in [-1.0, 1.0]:
+		var eye := Vector3(side * radius * 0.36, radius * 0.12, radius * 0.86)
+		_sphere(radius * 0.25, eye, white, head, Vector3(0.9, 1.15, 0.5))
+		_sphere(radius * 0.16, eye + Vector3(side * -0.01, -0.005, radius * 0.08), iris_mat, head, Vector3(0.9, 1.1, 0.4))
+		_sphere(radius * 0.085, eye + Vector3(side * -0.01, -0.005, radius * 0.12), pupil, head, Vector3(1.0, 1.1, 0.4))
+		_sphere(radius * 0.05, eye + Vector3(radius * 0.06, radius * 0.08, radius * 0.15), shine, head)
+		_sphere(radius * 0.025, eye + Vector3(-radius * 0.05, -radius * 0.06, radius * 0.15), shine, head)
+		var tilt := {"grin": 0.25, "fierce": 0.45, "calm": -0.08}.get(mood, 0.0) as float
+		_box(Vector3(radius * 0.34, radius * 0.07, radius * 0.08), eye + Vector3(0, radius * 0.32, 0.02), brow, head, Vector3(0, 0, side * tilt))
+	var mouth := _mat(Color(0.35, 0.08, 0.1), 0.0, 0.6)
+	match mood:
+		"grin":
+			_sphere(radius * 0.22, Vector3(radius * 0.08, -radius * 0.42, radius * 0.8), mouth, head, Vector3(1.4, 0.55, 0.5))
+			_box(Vector3(radius * 0.36, radius * 0.07, radius * 0.06), Vector3(radius * 0.08, -radius * 0.36, radius * 0.9), white, head)
+		"fierce":
+			_box(Vector3(radius * 0.32, radius * 0.06, radius * 0.06), Vector3(0, -radius * 0.42, radius * 0.88), mouth, head)
+		_:
+			_sphere(radius * 0.08, Vector3(0, -radius * 0.42, radius * 0.86), mouth, head, Vector3(1.6, 0.6, 0.5))
 
 
 ## Bellows Brute: a broad smith with a bellows pack and a smoking chimney.
