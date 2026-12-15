@@ -70,12 +70,25 @@ The JSON and the project rules leave the following open, so each is a placeholde
 - **Profile.** The new profile starts with 1,000 gold, 120 gems and every Common and Rare unlocked. The arena names, quest list, rewards, shop prices and chest odds are placeholders too.
 - **Deck synergy badges.** These only count how many deck cards come from each faction. No synergy bonus is applied yet.
 - **Weekend Faction Clash.** The rules shown on its screen are a design preview.
+- **Wave plan.** There are 15 waves. HP is 70 × 1.22^(wave − 1), elites have 2.5× HP, and saboteurs appear from wave 3. The JSON has no wave data.
+- **Kill rewards.** Normal enemies give 10 Mana, elites and saboteurs 15, minibosses 60 and bosses 150.
+- **Battle results.** A win gives +30 trophies and 120 gold, and a loss costs 10 trophies.
 
 ## Menu notes
 
 - **Layout.** The menu runs in a 720×1280 logical space, which fits a 9:16 portrait screen. On wide screens it shows as a centred column. On phones it asks for portrait while open and landscape for battles.
-- **Unfinished modes.** PvP Duel and Co-Op Mode are disabled and say "Coming soon". Practice battle opens the current 3D battle, which has a Menu button to come back.
+- **Unfinished modes.** PvP Duel and Co-Op Mode are disabled and say "Coming soon". The Battle button opens the 5×3 card arena with the active deck.
 - **Shop.** Everything is paid with in-game gold and gems. There are no real-money purchases.
-- **Quests.** Quest progress is counted from card battle events (`QuestBoard.watch`). It starts moving once card battles are playable in the 3D scene.
+- **Quests.** Quest progress is counted from card arena events (`QuestBoard.watch`).
+- **Icons.** The web build's default font has no symbol glyphs, so currency, tab and settings icons are drawn by `MenuIcon`.
+
+## Battle arena
+
+- **Scene.** `scenes/card_arena.tscn` with `CardArena` (`src/cards/presentation/`). The island, track and grid views come from the Warden battle. Units, enemies and effects are new card views.
+- **Bottom bar.** The bar holds only the Summon button, which shows the current cost. If the board is full, a "Board Full" toast shows and no Mana is spent.
+- **Merging.** Tap a unit, then tap a glowing twin, or drag one unit onto its twin. A mismatch shows a toast.
+- **HUD.** The left panel shows the gate hearts, the wave count and countdown, the boss tracker and Mana. The right panel inspects the selected unit.
+- **Waves.** `CardWaveRunner` runs 15 waves. Every 5th wave is a boss wave, and waves 3, 8 and 13 bring a miniboss.
+- **Old Warden battle.** The card arena replaces the card-select deploy battle from PR 5 in the menu flow. That scene is still in the repo but is no longer opened from the menu.
 
 Screenshots are in `docs/screenshots/card-menu/`.

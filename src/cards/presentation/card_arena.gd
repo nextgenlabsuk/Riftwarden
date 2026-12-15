@@ -1,0 +1,526 @@
+class_name CardArena
+extends Node3D
+## The card battle arena: the 5×3 board on the floating island, enemies on
+## the portal lanes, the gate with 3 hearts, and the Summon-only bottom bar.
+## Runs CardBattle and CardWaveRunner at a fixed 30 Hz and mirrors them in 3D.
+##
+## Input: tap a unit to select it, then tap a glowing twin (same card, same
+## rank) to merge, or drag one unit onto its twin.
+
+signal finished(victory: bool)
+
+const STEP := CardBattle.STEP
+const HAZARD_COLORS: Dictionary = {&"crater": Color(1.0, 0.35, 0.15, 0.3), &"scorch": Color(1.0, 0.7, 0.2, 0.35)}
+## [Custom addition] Trophy and gold results for a finished battle.
+const WIN_TROPHIES := 30
+const LOSS_TROPHIES := -10
+const WIN_GOLD := 120
+
+@export var layout: BattlefieldLayout
+@export var wave_count: int = 15
+
+var registry: CardRegistry
+var battle: CardBattle
+var waves: CardWaveRunner
+var geometry: GridGeometry
+var routes: Array[RoutePath] = []
+## The 5 card ids to battle with. Defaults to the profile's deck.
+var deck: PackedStringArray = []
+## Optional: results (trophies, gold, quests) are written here.
+var profile: PlayerProfile
+var quests: QuestBoard
+var random_seed: int = 0
+## Tile of the selected unit, or -1.
+var selected_tile: int = -1
+
+@onready var battlefield_view: BattlefieldView = $BattlefieldView
+@onready var grid_view: GridView = $GridView
+@onready var camera_rig: CameraRig = $CameraRig
+@onready var unit_layer: Node3D = $UnitLayer
+@onready var enemy_layer: Node3D = $EnemyLayer
+@onready var fx_layer: Node3D = $FxLayer
+@onready var hud: CardArenaHud = $Hud
+
+var _unit_views: Dictionary = {}  # unit_id -> CardUnitView
+var _enemy_views: Dictionary = {}  # enemy_id -> CardEnemyView
+var _accumulator: float = 0.0
+var _tile_marks: Dictionary = {}  # tile -> MeshInstance3D (star-lines and wards)
+var _tether_nodes: Array[Node3D] = []
+var _hazard_nodes: Dictionary = {}  # hazard Dictionary -> Array of MeshInstance3D
+var _ended: bool = false
+
+
+func _ready() -> void:
+	if registry == null:
+		registry = CardRegistry.load_default()
+	if deck.is_empty():
+		deck = profile.deck if profile != null else PackedStringArray(PlayerProfile.STARTER_DECK)
+	var seed_value := random_seed if random_seed != 0 else randi()
+	battle = CardBattle.new(registry, deck, seed_value)
+	battle.lane_count = maxi(layout.routes.size(), 1)
+	waves = CardWaveRunner.new(battle, wave_count)
+	geometry = GridGeometry.new(layout)
+	for points in layout.routes:
+		routes.append(RoutePath.new(points))
+	if profile != null:
+		quests = QuestBoard.new(profile)
+		quests.refresh()
+		quests.watch(battle)
+
+	battlefield_view.build(layout, geometry)
+	grid_view.build(geometry)
+	camera_rig.bounds = layout.gameplay_bounds
+
+	battle.unit_added.connect(_on_unit_added)
+	battle.unit_removed.connect(_on_unit_removed)
+	battle.units_merged.connect(_on_units_merged)
+	battle.enemy_spawned.connect(_on_enemy_spawned)
+	battle.enemy_killed.connect(_on_enemy_gone.bind(true))
+	battle.enemy_leaked.connect(_on_enemy_leaked)
+	battle.unit_attacked.connect(_on_unit_attacked)
+	battle.ability_fired.connect(_on_ability_fired)
+	battle.hazard_detonated.connect(_on_hazard_detonated)
+	battle.ward_broken.connect(func(tile: int) -> void: _pulse_tile(tile, Color(0.5, 0.8, 1.0)))
+	waves.wave_started.connect(func(wave: int, boss: bool) -> void:
+		hud.show_toast("Boss wave %d!" % wave if boss else "Wave %d" % wave))
+	waves.all_waves_cleared.connect(func() -> void: _end(true))
+
+	hud.summon_pressed.connect(summon)
+	hud.begin_wave_pressed.connect(waves.begin_now)
+	hud.battlefield_rect_changed.connect(func(_r: Rect2) -> void: refit_camera())
+	hud.input_surface.tapped.connect(tap_screen)
+	hud.input_surface.dragged.connect(drag_screen)
+	hud.play_again_pressed.connect(_play_again)
+	hud.menu_pressed.connect(_back_to_menu)
+	_sync_all()
+
+
+func _process(delta: float) -> void:
+	_accumulator = minf(_accumulator + delta, STEP * 8.0)
+	while _accumulator >= STEP:
+		_accumulator -= STEP
+		advance_step()
+	_sync_all()
+
+
+## One fixed simulation step (also used by tests and screenshots).
+func advance_step() -> void:
+	if _ended:
+		return
+	battle.step(STEP)
+	waves.step(STEP)
+	if battle.is_over():
+		_end(false)
+
+
+func refit_camera() -> void:
+	camera_rig.fit(get_viewport().get_visible_rect().size, hud.get_free_rect())
+
+
+# --- Player actions ----------------------------------------------------------
+
+## The Summon button: a random deck unit on a random empty tile.
+func summon() -> CardUnit:
+	if _ended:
+		return null
+	var unit := battle.summon_random_unit()
+	if unit == null:
+		hud.show_toast("Board Full" if battle.last_error == "The board is full." else battle.last_error)
+	else:
+		Sfx.play(&"summon")
+	_sync_all()
+	return unit
+
+
+func tap_screen(screen_position: Vector2) -> void:
+	tap_tile(screen_to_tile(screen_position))
+
+
+func tap_tile(tile: int) -> void:
+	var unit := battle.board.unit_at(tile) if tile >= 0 else null
+	if selected_tile < 0 or tile < 0:
+		selected_tile = tile if unit != null else -1
+	elif tile == selected_tile:
+		selected_tile = -1
+	elif unit != null and _is_partner(selected_tile, tile):
+		merge(selected_tile, tile)
+		return
+	else:
+		selected_tile = tile if unit != null else -1
+	_sync_all()
+
+
+func drag_screen(from_position: Vector2, to_position: Vector2) -> void:
+	var from_tile := screen_to_tile(from_position)
+	var to_tile := screen_to_tile(to_position)
+	if from_tile < 0 or battle.board.unit_at(from_tile) == null or to_tile < 0 or to_tile == from_tile:
+		return
+	merge(from_tile, to_tile)
+
+
+func merge(source_tile: int, target_tile: int) -> CardUnit:
+	var result := battle.try_merge(source_tile, target_tile)
+	if result == null:
+		hud.show_toast(battle.last_error)
+		grid_view.flash_invalid(_cell(target_tile))
+	else:
+		Sfx.play(&"merge")
+		selected_tile = target_tile
+	_sync_all()
+	return result
+
+
+func screen_to_tile(screen_position: Vector2) -> int:
+	var cell := TilePicker.screen_to_cell(camera_rig.camera, screen_position, geometry, grid_view.surface_height())
+	return GridModel.cell_to_index(cell)
+
+
+func tile_to_screen(tile: int) -> Vector2:
+	return camera_rig.world_to_screen(_tile_world(tile))
+
+
+func get_unit_view(unit_id: int) -> CardUnitView:
+	return _unit_views.get(unit_id) as CardUnitView
+
+
+func merge_partner_tiles(tile: int) -> PackedInt32Array:
+	var out := PackedInt32Array()
+	for other in battle.board.all_units():
+		if _is_partner(tile, other.tile_index):
+			out.append(other.tile_index)
+	return out
+
+
+func _is_partner(a: int, b: int) -> bool:
+	var ua := battle.board.unit_at(a)
+	var ub := battle.board.unit_at(b)
+	return ua != null and ub != null and ua != ub and ua.card_id == ub.card_id \
+		and ua.merge_rank == ub.merge_rank and ua.merge_rank < CardStats.MAX_RANK
+
+
+# --- Mirroring the simulation ------------------------------------------------
+
+func _sync_all() -> void:
+	var boss: CardEnemy = null
+	for enemy in battle.enemies:
+		if enemy.alive and enemy.is_boss():
+			boss = enemy
+	var countdown := waves.countdown if waves.phase == CardWaveRunner.Phase.PREPARING or waves.phase == CardWaveRunner.Phase.BETWEEN else 0.0
+	hud.set_status(battle.lives, waves.wave, waves.wave_count, countdown, waves.waves_until_boss(), boss, battle.mana)
+	var full := battle.board.empty_tiles().is_empty()
+	hud.set_summon(battle.spawn_cost, not full and battle.mana >= battle.spawn_cost and not _ended, full)
+	battlefield_view.set_core_health(float(battle.lives) / 3.0)
+
+	if selected_tile >= 0 and battle.board.unit_at(selected_tile) == null:
+		selected_tile = -1
+	var partners := merge_partner_tiles(selected_tile) if selected_tile >= 0 else PackedInt32Array()
+	for tile in CardBoard.tile_count():
+		var state := GridView.TileState.NORMAL
+		if tile == selected_tile:
+			state = GridView.TileState.SELECTED
+		elif partners.has(tile):
+			state = GridView.TileState.VALID
+		grid_view.set_tile_state(_cell(tile), state)
+	for unit in battle.board.all_units():
+		var view := get_unit_view(unit.unit_id)
+		if view != null:
+			view.set_selected(unit.tile_index == selected_tile)
+			view.sync(unit)
+	if _selection_changed():
+		hud.show_unit(battle.board.unit_at(selected_tile) if selected_tile >= 0 else null, partners.size())
+
+	for enemy in battle.enemies:
+		var view := _enemy_views.get(enemy.enemy_id) as CardEnemyView
+		if view != null and enemy.alive:
+			var route := _route_for(enemy)
+			var distance := enemy.progress / battle.track_length * route.length
+			view.sync(enemy, route.sample(distance), route.direction_at(distance))
+	_sync_tile_marks()
+	_sync_tethers()
+	_sync_hazards()
+
+
+var _shown_selection: int = -2
+var _shown_rank: int = -1
+
+
+func _selection_changed() -> bool:
+	var unit := battle.board.unit_at(selected_tile) if selected_tile >= 0 else null
+	var key := unit.unit_id if unit != null else -1
+	var partner_count := merge_partner_tiles(selected_tile).size() if unit != null else 0
+	var rank := partner_count * 100 + (unit.merge_rank if unit != null else 0)
+	if key == _shown_selection and rank == _shown_rank:
+		return false
+	_shown_selection = key
+	_shown_rank = rank
+	return true
+
+
+func _route_for(enemy: CardEnemy) -> RoutePath:
+	return routes[clampi(enemy.lane, 0, routes.size() - 1)]
+
+
+func _cell(tile: int) -> Vector2i:
+	return Vector2i(CardBoard.tile_column(tile), CardBoard.tile_row(tile))
+
+
+func _tile_world(tile: int) -> Vector3:
+	var pos := geometry.cell_to_world(_cell(tile))
+	pos.y = grid_view.surface_height()
+	return pos
+
+
+func _on_unit_added(unit: CardUnit) -> void:
+	var view := CardUnitView.new().setup(unit)
+	view.position = _tile_world(unit.tile_index)
+	unit_layer.add_child(view)
+	view.play_summon()
+	_unit_views[unit.unit_id] = view
+	_pulse_tile(unit.tile_index, MenuTheme.faction_color(str(unit.card.get("faction", ""))))
+
+
+func _on_unit_removed(unit: CardUnit) -> void:
+	var view := get_unit_view(unit.unit_id)
+	if view != null:
+		view.queue_free()
+	_unit_views.erase(unit.unit_id)
+
+
+func _on_units_merged(result: CardUnit, from_tile: int) -> void:
+	_beam(_tile_world(from_tile) + Vector3.UP, _tile_world(result.tile_index) + Vector3.UP, Color(1.0, 0.85, 0.4), 0.35, 0.12)
+	_pulse_tile(result.tile_index, Color(1.0, 0.85, 0.4))
+	_float_text(_tile_world(result.tile_index) + Vector3(0, 3.2, 0), "Rank %d" % result.merge_rank, Color(1.0, 0.88, 0.45))
+
+
+func _on_enemy_spawned(enemy: CardEnemy) -> void:
+	var view := CardEnemyView.new().setup(enemy)
+	enemy_layer.add_child(view)
+	var route := _route_for(enemy)
+	view.sync(enemy, route.sample(0.0), route.direction_at(0.0))
+	_enemy_views[enemy.enemy_id] = view
+
+
+func _on_enemy_gone(enemy: CardEnemy, _killer: CardUnit, killed: bool) -> void:
+	var view := _enemy_views.get(enemy.enemy_id) as CardEnemyView
+	_enemy_views.erase(enemy.enemy_id)
+	if view != null:
+		if killed:
+			Sfx.play(&"kill")
+			view.play_death()
+		else:
+			view.queue_free()
+
+
+func _on_enemy_leaked(enemy: CardEnemy) -> void:
+	_on_enemy_gone(enemy, null, false)
+	Sfx.play(&"core_hit")
+	hud.show_toast("The gate lost a heart!")
+
+
+func _on_unit_attacked(unit: CardUnit, target: CardEnemy, _damage: float, crit: bool) -> void:
+	var view := get_unit_view(unit.unit_id)
+	if view != null:
+		view.play_attack()
+	var enemy_view := _enemy_views.get(target.enemy_id) as CardEnemyView
+	if enemy_view == null:
+		return
+	var color := MenuTheme.faction_color(str(unit.card.get("faction", ""))).lightened(0.35)
+	_beam(_tile_world(unit.tile_index) + Vector3(0, 1.5, 0), enemy_view.position + Vector3(0, 0.8, 0),
+		Color(1.0, 0.95, 0.6) if crit else color, 0.1, 0.05 if not crit else 0.08)
+
+
+func _on_ability_fired(unit: CardUnit, ability_name: String, _detail: String) -> void:
+	_pulse_tile(unit.tile_index, MenuTheme.faction_color(str(unit.card.get("faction", ""))).lightened(0.3))
+	_float_text(_tile_world(unit.tile_index) + Vector3(0, 3.3, 0), ability_name, Color(1.0, 0.95, 0.8))
+
+
+func _on_hazard_detonated(hazard: Dictionary) -> void:
+	for route in routes:
+		var at := route.sample(float(hazard["center"]) / battle.track_length * route.length)
+		_burst(at, float(hazard["radius"]) / battle.track_length * route.length, Color(1.0, 0.45, 0.15))
+	Sfx.play(&"splash")
+
+
+func _end(victory: bool) -> void:
+	if _ended:
+		return
+	_ended = true
+	var detail := "Waves cleared: %d / %d" % [waves.wave if victory else maxi(waves.wave - 1, 0), waves.wave_count]
+	if profile != null:
+		profile.trophies = maxi(profile.trophies + (WIN_TROPHIES if victory else LOSS_TROPHIES), 0)
+		if victory:
+			profile.add_currency(WIN_GOLD, 0)
+		profile.changed.emit()
+		detail += "\nTrophies %+d%s" % [WIN_TROPHIES if victory else LOSS_TROPHIES, ("  ·  Gold +%d" % WIN_GOLD) if victory else ""]
+	hud.show_result(victory, detail)
+	finished.emit(victory)
+
+
+func _play_again() -> void:
+	var scene := (load("res://scenes/card_arena.tscn") as PackedScene).instantiate() as CardArena
+	scene.deck = deck
+	scene.profile = profile
+	_swap_to(scene)
+
+
+func _back_to_menu() -> void:
+	var menu := (load("res://scenes/main_menu.tscn") as PackedScene).instantiate() as MainMenu
+	if profile != null:
+		menu.profile = profile
+	_swap_to(menu)
+
+
+func _swap_to(scene: Node) -> void:
+	var tree := get_tree()
+	tree.root.add_child(scene)
+	tree.current_scene = scene
+	queue_free()
+
+
+# --- Tile marks, tethers and hazards -------------------------------------------
+
+func _sync_tile_marks() -> void:
+	for tile in CardBoard.tile_count():
+		var star := battle.board.star_tiles.has(tile)
+		var ward := battle.board.ward_charges(tile) > 0
+		var mark := _tile_marks.get(tile) as MeshInstance3D
+		if not star and not ward:
+			if mark != null:
+				mark.visible = false
+			continue
+		if mark == null:
+			mark = _ring_mesh(0.95, 6)
+			mark.name = "TileMark_%d" % tile
+			mark.position = _tile_world(tile) + Vector3(0, 0.04, 0)
+			fx_layer.add_child(mark)
+			_tile_marks[tile] = mark
+		mark.visible = true
+		var material := mark.material_override as StandardMaterial3D
+		material.albedo_color = Color(1.0, 0.82, 0.3, 0.9) if star else Color(0.45, 0.75, 1.0, 0.9)
+		mark.rotation.y = battle.time * (0.8 if star else -0.4)
+
+
+func _sync_tethers() -> void:
+	for node in _tether_nodes:
+		node.queue_free()
+	_tether_nodes.clear()
+	for tether in battle.board.tethers:
+		var tiles: PackedInt32Array = tether["tiles"]
+		for i in range(1, tiles.size()):
+			var a := _tile_world(tiles[0]) + Vector3(0, 1.2, 0)
+			var b := _tile_world(tiles[i]) + Vector3(0, 1.2, 0)
+			_tether_nodes.append(_beam(a, b, Color(0.5, 0.9, 1.0), 0.0, 0.06))
+
+
+func _sync_hazards() -> void:
+	for hazard: Dictionary in _hazard_nodes.keys():
+		if not battle.hazards.has(hazard):
+			for node: Node3D in _hazard_nodes[hazard]:
+				node.queue_free()
+			_hazard_nodes.erase(hazard)
+	for hazard in battle.hazards:
+		if _hazard_nodes.has(hazard):
+			continue
+		var nodes: Array = []
+		for route in routes:
+			var scale_factor := route.length / battle.track_length
+			var disc := CylinderMesh.new()
+			disc.top_radius = float(hazard["radius"]) * scale_factor
+			disc.bottom_radius = disc.top_radius
+			disc.height = 0.03
+			var material := StandardMaterial3D.new()
+			material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			material.albedo_color = HAZARD_COLORS.get(hazard["kind"], Color(1, 1, 1, 0.4))
+			var node := MeshInstance3D.new()
+			node.name = "Hazard_%s" % str(hazard["kind"])
+			node.mesh = disc
+			node.material_override = material
+			node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			node.position = route.sample(float(hazard["center"]) * scale_factor) + Vector3(0, 0.12, 0)
+			fx_layer.add_child(node)
+			nodes.append(node)
+		_hazard_nodes[hazard] = nodes
+
+
+# --- Small effects -------------------------------------------------------------
+
+## A glowing bar between two points. lifetime 0 keeps it (caller frees it).
+func _beam(a: Vector3, b: Vector3, color: Color, lifetime: float, radius: float) -> MeshInstance3D:
+	var length := a.distance_to(b)
+	var mesh := CylinderMesh.new()
+	mesh.top_radius = radius
+	mesh.bottom_radius = radius
+	mesh.height = maxf(length, 0.01)
+	mesh.radial_segments = 6
+	var material := StandardMaterial3D.new()
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	material.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	material.albedo_color = color
+	var node := MeshInstance3D.new()
+	node.mesh = mesh
+	node.material_override = material
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	fx_layer.add_child(node)
+	var mid := (a + b) * 0.5
+	node.position = mid
+	var up := (b - a).normalized()
+	if up.length_squared() > 0.0:
+		var side := up.cross(Vector3.FORWARD if absf(up.dot(Vector3.FORWARD)) < 0.95 else Vector3.RIGHT).normalized()
+		node.basis = Basis(side, up, side.cross(up)).orthonormalized()
+	if lifetime > 0.0:
+		var tween := node.create_tween()
+		tween.tween_property(material, "albedo_color:a", 0.0, lifetime)
+		tween.tween_callback(node.queue_free)
+	return node
+
+
+func _pulse_tile(tile: int, color: Color) -> void:
+	_burst(_tile_world(tile) + Vector3(0, 0.05, 0), 1.1, color)
+
+
+func _burst(at: Vector3, radius: float, color: Color) -> void:
+	var ring := _ring_mesh(maxf(radius, 0.3), 32)
+	(ring.material_override as StandardMaterial3D).albedo_color = color
+	ring.position = at + Vector3(0, 0.1, 0)
+	ring.scale = Vector3(0.3, 1.0, 0.3)
+	fx_layer.add_child(ring)
+	var tween := ring.create_tween().set_parallel()
+	tween.tween_property(ring, "scale", Vector3.ONE, 0.35)
+	tween.tween_property(ring.material_override, "albedo_color:a", 0.0, 0.4)
+	tween.chain().tween_callback(ring.queue_free)
+
+
+func _float_text(at: Vector3, text: String, color: Color) -> void:
+	var label := Label3D.new()
+	label.text = text
+	label.font_size = 44
+	label.outline_size = 10
+	label.pixel_size = 0.012
+	label.modulate = color
+	label.outline_modulate = Color(0.1, 0.06, 0.02, 0.9)
+	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	label.no_depth_test = true
+	label.position = at
+	fx_layer.add_child(label)
+	var tween := label.create_tween().set_parallel()
+	tween.tween_property(label, "position:y", at.y + 0.8, 0.9)
+	tween.tween_property(label, "modulate:a", 0.0, 0.9).set_delay(0.4)
+	tween.chain().tween_callback(label.queue_free)
+
+
+func _ring_mesh(radius: float, segments: int) -> MeshInstance3D:
+	var torus := TorusMesh.new()
+	torus.inner_radius = radius - 0.08
+	torus.outer_radius = radius
+	torus.rings = segments
+	var material := StandardMaterial3D.new()
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	material.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	var node := MeshInstance3D.new()
+	node.mesh = torus
+	node.material_override = material
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return node

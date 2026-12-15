@@ -125,7 +125,9 @@ func _build(owned: bool, in_deck: bool) -> void:
 	close_row.add_child(faction_label)
 	var close_button := Button.new()
 	close_button.name = "Close"
-	close_button.text = "✕"
+	var cross := MenuIcon.new("close", MenuTheme.GOLD_LIGHT, 22)
+	close_button.add_child(cross)
+	cross.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 	close_button.custom_minimum_size = Vector2(48, 44)
 	close_button.pressed.connect(close)
 	close_row.add_child(close_button)

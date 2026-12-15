@@ -19,6 +19,8 @@ signal hazard_detonated(hazard: Dictionary)
 signal ward_broken(tile: int)
 signal shield_broken(holder: CardUnit)
 signal mana_changed(mana: float)
+signal unit_attacked(unit: CardUnit, target: CardEnemy, damage: float, crit: bool)
+signal lives_changed(lives: int)
 
 const STEP := 1.0 / 30.0
 ## Saboteur enemies are a [custom addition]: the JSON has wards, shields and
@@ -48,8 +50,15 @@ var spawn_cost: float = 10.0
 var spawn_cost_step: float = 10.0
 ## Mana per kill. [Custom addition: the rules say kills grant mana but not how much.]
 var mana_per_kill: float = 10.0
+## Optional mana per enemy kind; kinds not listed give mana_per_kill.
+var kill_rewards: Dictionary = {}
 ## The gate has 3 lives; each leaked enemy costs one.
 var lives: int = 3
+## Summons made this battle.
+var summon_count: int = 0
+## Number of lanes (portal routes) enemies are spread across. Only the
+## presentation cares; the simulation treats every lane as the same track.
+var lane_count: int = 1
 var time: float = 0.0
 
 var enemies: Array[CardEnemy] = []
@@ -98,8 +107,18 @@ func remove_unit(unit: CardUnit) -> void:
 	unit_removed.emit(unit)
 
 
+## summonRandomUnit(): the Summon button. Same as try_spawn().
+func summon_random_unit() -> CardUnit:
+	return try_spawn()
+
+
+func is_over() -> bool:
+	return lives <= 0
+
+
 ## Summon: spends spawn_cost mana on a random deck card at rank 1 on a random
-## empty tile. The player never picks the card or the tile.
+## empty tile. The player never picks the card or the tile. A full board or
+## too little mana spends nothing.
 func try_spawn() -> CardUnit:
 	if deck.is_empty():
 		last_error = "The deck is empty."
@@ -115,6 +134,7 @@ func try_spawn() -> CardUnit:
 	var card_id := deck[rng.randi_range(0, deck.size() - 1)]
 	add_mana(-spawn_cost)
 	spawn_cost += spawn_cost_step
+	summon_count += 1
 	return add_unit(card_id, tile, 1)
 
 
@@ -216,6 +236,7 @@ func spawn_enemy(hp: float, speed: float = 1.0, kind: String = CardEnemy.KIND_NO
 	enemy.kind = kind
 	enemy.progress = progress
 	enemy.sabotage_cooldown = SABOTAGE_INTERVAL
+	enemy.lane = (enemy.enemy_id - 1) % maxi(lane_count, 1)
 	enemies.append(enemy)
 	enemy_spawned.emit(enemy)
 	return enemy
@@ -337,7 +358,7 @@ func pull_back(enemy: CardEnemy, distance: float) -> void:
 func _kill(enemy: CardEnemy, killer: CardUnit) -> void:
 	enemy.alive = false
 	enemy.hp = 0.0
-	add_mana(mana_per_kill)
+	add_mana(float(kill_rewards.get(enemy.kind, mana_per_kill)))
 	dispatcher.enemy_killed(enemy, killer)
 	enemy_killed.emit(enemy, killer)
 	_detonate_craters_at(enemy)
@@ -394,6 +415,8 @@ func run(seconds: float) -> void:
 
 
 func step(delta: float) -> void:
+	if is_over():
+		return
 	time += delta
 	var units := board.all_units()
 	for unit in units:
@@ -428,6 +451,7 @@ func basic_attack(unit: CardUnit, target: CardEnemy) -> float:
 	damage = unit.handler.modify_attack_damage(target, damage)
 	var dealt := deal_damage(target, damage, unit, true, unit.handler.bonus_crit_chance(target))
 	unit.total_attacks += 1
+	unit_attacked.emit(unit, target, dealt, last_hit_crit)
 	dispatcher.after_attack(unit, target, dealt)
 	return dealt
 
@@ -481,6 +505,7 @@ func _tick_enemies(delta: float) -> void:
 			enemy.leaked = true
 			lives = maxi(lives - 1, 0)
 			enemy_leaked.emit(enemy)
+			lives_changed.emit(lives)
 
 
 ## A saboteur jams one random unit. A ward on its tile or a shield on the

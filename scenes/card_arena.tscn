@@ -1,0 +1,63 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://src/cards/presentation/card_arena.gd" id="1_arena"]
+[ext_resource type="Resource" path="res://data/battlefields/shattered_crossing.tres" id="2_layout"]
+[ext_resource type="Script" path="res://src/battle/camera_rig.gd" id="3_cam"]
+[ext_resource type="Script" path="res://src/battle/battlefield_view.gd" id="4_field"]
+[ext_resource type="Script" path="res://src/battle/grid_view.gd" id="5_grid"]
+[ext_resource type="Script" path="res://src/cards/presentation/card_arena_hud.gd" id="6_hud"]
+[ext_resource type="Shader" path="res://src/vfx/starry_sky.gdshader" id="7_sky"]
+
+[sub_resource type="ShaderMaterial" id="Sky_mat"]
+shader = ExtResource("7_sky")
+
+[sub_resource type="Sky" id="Sky_main"]
+sky_material = SubResource("Sky_mat")
+
+[sub_resource type="Environment" id="Env_main"]
+background_mode = 2
+sky = SubResource("Sky_main")
+ambient_light_source = 3
+ambient_light_color = Color(0.6, 0.55, 0.8, 1)
+ambient_light_energy = 0.6
+tonemap_mode = 3
+glow_enabled = true
+glow_intensity = 0.7
+glow_bloom = 0.08
+fog_enabled = false
+
+[node name="CardArena" type="Node3D"]
+script = ExtResource("1_arena")
+layout = ExtResource("2_layout")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Env_main")
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.866025, -0.321394, 0.383022, 0, 0.766044, 0.642788, -0.5, -0.55667, 0.663414, 0, 12, 0)
+light_color = Color(1, 0.9, 0.78, 1)
+light_energy = 1.25
+shadow_enabled = true
+directional_shadow_max_distance = 80.0
+
+[node name="CameraRig" type="Node3D" parent="."]
+script = ExtResource("3_cam")
+
+[node name="Camera3D" type="Camera3D" parent="CameraRig"]
+current = true
+fov = 36.0
+
+[node name="BattlefieldView" type="Node3D" parent="."]
+script = ExtResource("4_field")
+
+[node name="GridView" type="Node3D" parent="."]
+script = ExtResource("5_grid")
+
+[node name="UnitLayer" type="Node3D" parent="."]
+
+[node name="EnemyLayer" type="Node3D" parent="."]
+
+[node name="FxLayer" type="Node3D" parent="."]
+
+[node name="Hud" type="CanvasLayer" parent="."]
+script = ExtResource("6_hud")

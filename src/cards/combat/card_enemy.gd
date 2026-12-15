@@ -15,6 +15,8 @@ const KIND_BOSS := "boss"
 const KIND_SABOTEUR := "saboteur"
 
 var enemy_id: int = 0
+## Which portal route the enemy walks (presentation only).
+var lane: int = 0
 var kind: String = KIND_NORMAL
 var max_hp: float = 100.0
 var hp: float = 100.0

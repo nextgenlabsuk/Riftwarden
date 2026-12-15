@@ -6,7 +6,7 @@ extends Control
 ## phone-width column.
 
 const TABS: Array[String] = ["Battle", "Deck", "Shop", "Quests", "Events"]
-const TAB_ICONS: Array[String] = ["⚔", "▦", "◈", "✓", "★"]
+const TAB_ICONS: Array[String] = ["battle", "deck", "shop", "quests", "events"]
 ## The menu's logical size. The battle scene uses 1920×1080 landscape.
 const MENU_SCALE_SIZE := Vector2i(720, 1280)
 const BATTLE_SCALE_SIZE := Vector2i(1920, 1080)
@@ -49,6 +49,8 @@ func _ready() -> void:
 	quests.refresh()
 	shop = ShopCatalog.new(registry, profile)
 	profile.changed.connect(_on_profile_changed)
+	if autosave:
+		profile.save()  # keeps results from a battle that just ended
 	_build()
 	show_tab(0, false)
 
@@ -123,16 +125,18 @@ func _build_top_bar() -> Control:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
 	bar.add_child(row)
-	_trophy_label = _currency(row, "🏆", MenuTheme.TROPHY, "Trophies")
-	_gold_label = _currency(row, "●", MenuTheme.GOLD_LIGHT, "Gold")
-	_gems_label = _currency(row, "◆", MenuTheme.GEM, "Gems")
+	_trophy_label = _currency(row, "trophy", MenuTheme.TROPHY, "Trophies")
+	_gold_label = _currency(row, "gold", MenuTheme.GOLD_LIGHT, "Gold")
+	_gems_label = _currency(row, "gem", MenuTheme.GEM, "Gems")
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(spacer)
 	var settings := Button.new()
 	settings.name = "SettingsButton"
-	settings.text = "⚙"
 	settings.toggle_mode = true
+	var gear := MenuIcon.new("gear", MenuTheme.GOLD_LIGHT, 30)
+	settings.add_child(gear)
+	gear.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 	settings.tooltip_text = "Settings"
 	settings.custom_minimum_size = Vector2(56, 48)
 	settings.add_theme_font_size_override("font_size", 26)
@@ -148,7 +152,7 @@ func _currency(row: HBoxContainer, icon: String, color: Color, label_name: Strin
 	var box := HBoxContainer.new()
 	box.add_theme_constant_override("separation", 6)
 	chip.add_child(box)
-	box.add_child(MenuTheme.label(icon, MenuTheme.FONT_BODY, color))
+	box.add_child(MenuIcon.new(icon, color, 22))
 	var value := MenuTheme.label("0", MenuTheme.FONT_BODY, MenuTheme.TEXT)
 	value.name = label_name
 	box.add_child(value)
@@ -172,14 +176,25 @@ func _build_nav() -> Control:
 	for i in TABS.size():
 		var button := Button.new()
 		button.name = TABS[i] + "Tab"
-		button.text = "%s\n%s" % [TAB_ICONS[i], TABS[i]]
+		button.text = TABS[i]
+		button.vertical_icon_alignment = VERTICAL_ALIGNMENT_BOTTOM
+		var icon := MenuIcon.new(TAB_ICONS[i], MenuTheme.GOLD_LIGHT, 26)
+		icon.name = "Icon"
+		button.add_child(icon)
+		icon.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+		icon.position.y = 8
 		button.toggle_mode = true
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		button.custom_minimum_size.y = 76
 		button.add_theme_font_size_override("font_size", MenuTheme.FONT_SMALL + 1)
-		button.add_theme_stylebox_override("normal", StyleBoxEmpty.new())
-		button.add_theme_stylebox_override("hover", StyleBoxEmpty.new())
-		button.add_theme_stylebox_override("pressed", MenuTheme.button_style(MenuTheme.PANEL_LIGHT, MenuTheme.GOLD))
+		# Room above the label for the drawn icon.
+		var empty := StyleBoxEmpty.new()
+		empty.content_margin_top = 32
+		var active := MenuTheme.button_style(MenuTheme.PANEL_LIGHT, MenuTheme.GOLD)
+		active.content_margin_top = 32
+		button.add_theme_stylebox_override("normal", empty)
+		button.add_theme_stylebox_override("hover", empty)
+		button.add_theme_stylebox_override("pressed", active)
 		button.add_theme_color_override("font_color", MenuTheme.TEXT_DIM)
 		button.pressed.connect(show_tab.bind(i))
 		row.add_child(button)
@@ -295,7 +310,8 @@ func _build_battle_tab(body: VBoxContainer) -> void:
 	progress_panel.add_child(progress_box)
 	var progress_row := HBoxContainer.new()
 	progress_box.add_child(progress_row)
-	var title := MenuTheme.label("🏆 Trophy road", MenuTheme.FONT_BODY, MenuTheme.TROPHY)
+	progress_row.add_child(MenuIcon.new("trophy", MenuTheme.TROPHY, 22))
+	var title := MenuTheme.label("Trophy road", MenuTheme.FONT_BODY, MenuTheme.TROPHY)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	progress_row.add_child(title)
 	progress_row.add_child(MenuTheme.label("%d / %d" % [profile.trophies, profile.next_arena_trophies()], MenuTheme.FONT_BODY))
@@ -323,12 +339,17 @@ func _build_battle_tab(body: VBoxContainer) -> void:
 		var soon := MenuTheme.label("Coming soon", MenuTheme.FONT_SMALL, MenuTheme.TEXT_DIM)
 		soon.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		column.add_child(soon)
-	var practice := Button.new()
-	practice.name = "PracticeBattle"
-	practice.text = "Practice battle"
-	practice.custom_minimum_size.y = 64
-	practice.pressed.connect(launch_practice_battle)
-	body.add_child(practice)
+	var battle_button := Button.new()
+	battle_button.name = "BattleButton"
+	battle_button.text = "Battle"
+	battle_button.custom_minimum_size.y = 76
+	battle_button.add_theme_font_size_override("font_size", MenuTheme.FONT_TITLE + 4)
+	battle_button.add_theme_stylebox_override("normal", MenuTheme.button_style(MenuTheme.GOLD_DARK, MenuTheme.GOLD_LIGHT))
+	battle_button.pressed.connect(launch_battle)
+	body.add_child(battle_button)
+	var battle_hint := MenuTheme.label("Solo waves with your deck on the 5×3 arena", MenuTheme.FONT_SMALL, MenuTheme.TEXT_DIM)
+	battle_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	body.add_child(battle_hint)
 
 	body.add_child(MenuTheme.heading("Active deck"))
 	body.add_child(_deck_strip(Vector2(124, 166), false))
@@ -352,30 +373,18 @@ func _deck_strip(tile_size: Vector2, swap_targets: bool) -> Control:
 	return row
 
 
-## Starts the existing Warden battle, with a button back to the menu.
-func launch_practice_battle() -> void:
+## Opens the card battle arena with the active deck. The arena writes
+## trophies, gold and quest progress back to the profile and returns here.
+func launch_battle() -> void:
 	get_window().content_scale_size = BATTLE_SCALE_SIZE
 	if OS.has_feature("mobile"):
 		DisplayServer.screen_set_orientation(DisplayServer.SCREEN_SENSOR_LANDSCAPE)
-	var battle := (load("res://scenes/battle.tscn") as PackedScene).instantiate()
+	var arena := (load("res://scenes/card_arena.tscn") as PackedScene).instantiate() as CardArena
+	arena.profile = profile
+	arena.deck = profile.deck
 	var tree := get_tree()
-	var back_layer := CanvasLayer.new()
-	back_layer.layer = 50
-	var back := Button.new()
-	back.text = "‹ Menu"
-	back.theme = MenuTheme.create()
-	back.position = Vector2(24, 980)
-	back.custom_minimum_size = Vector2(150, 60)
-	back.pressed.connect(func() -> void:
-		var menu := (load("res://scenes/main_menu.tscn") as PackedScene).instantiate()
-		var current := tree.current_scene
-		tree.root.add_child(menu)
-		tree.current_scene = menu
-		current.queue_free())
-	back_layer.add_child(back)
-	battle.add_child(back_layer)
-	tree.root.add_child(battle)
-	tree.current_scene = battle
+	tree.root.add_child(arena)
+	tree.current_scene = arena
 	queue_free()
 
 
@@ -506,7 +515,7 @@ func _build_shop_tab(body: VBoxContainer) -> void:
 		tile.pressed.connect(inspect)
 		column.add_child(tile)
 		var buy := Button.new()
-		buy.text = "Bought" if bool(deal["bought"]) else "● %s" % _thousands(int(deal["price"]))
+		buy.text = "Bought" if bool(deal["bought"]) else "%s gold" % _thousands(int(deal["price"]))
 		buy.disabled = bool(deal["bought"]) or profile.gold < int(deal["price"])
 		buy.pressed.connect(func() -> void:
 			if shop.buy_deal(deal):
@@ -541,7 +550,7 @@ func _build_shop_tab(body: VBoxContainer) -> void:
 		contents.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		box.add_child(contents)
 		var open := Button.new()
-		open.text = "◆ %d" % int(chest["gems"])
+		open.text = "%d gems" % int(chest["gems"])
 		open.disabled = profile.gems < int(chest["gems"])
 		open.pressed.connect(func() -> void:
 			var won := shop.open_chest(str(chest["id"]))
@@ -563,11 +572,11 @@ func _build_shop_tab(body: VBoxContainer) -> void:
 		body.add_child(row)
 		var line := HBoxContainer.new()
 		row.add_child(line)
-		var label := MenuTheme.label("%s · ● %s" % [pack["name"], _thousands(int(pack["gold"]))], MenuTheme.FONT_BODY, MenuTheme.GOLD_LIGHT)
+		var label := MenuTheme.label("%s · %s gold" % [pack["name"], _thousands(int(pack["gold"]))], MenuTheme.FONT_BODY, MenuTheme.GOLD_LIGHT)
 		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		line.add_child(label)
 		var buy := Button.new()
-		buy.text = "◆ %d" % int(pack["gems"])
+		buy.text = "%d gems" % int(pack["gems"])
 		buy.custom_minimum_size.x = 120
 		buy.disabled = profile.gems < int(pack["gems"])
 		buy.pressed.connect(func() -> void:
@@ -614,10 +623,10 @@ func _quest_row(quest: Dictionary) -> Control:
 	progress_row.add_child(MenuTheme.label("%d / %d" % [quests.progress(id), quests.goal(id)], MenuTheme.FONT_SMALL + 1))
 	var reward := PackedStringArray()
 	if int(quest["gold"]) > 0:
-		reward.append("● %d" % int(quest["gold"]))
+		reward.append("%d gold" % int(quest["gold"]))
 	if int(quest["gems"]) > 0:
-		reward.append("◆ %d" % int(quest["gems"]))
-	text.add_child(MenuTheme.label("Reward " + "  ".join(reward), MenuTheme.FONT_SMALL, MenuTheme.GOLD_LIGHT))
+		reward.append("%d gems" % int(quest["gems"]))
+	text.add_child(MenuTheme.label("Reward: " + " + ".join(reward), MenuTheme.FONT_SMALL, MenuTheme.GOLD_LIGHT))
 	var claim := Button.new()
 	claim.name = "Claim"
 	claim.text = "Claimed" if claimed else "Claim"
@@ -678,7 +687,7 @@ func _build_events_tab(body: VBoxContainer) -> void:
 		"Units from your faction get +10% damage during Clash battles.",
 	]:
 		var row := HBoxContainer.new()
-		row.add_child(MenuTheme.label("◆", MenuTheme.FONT_SMALL, MenuTheme.GOLD))
+		row.add_child(MenuIcon.new("bullet", MenuTheme.GOLD, 18))
 		var text := MenuTheme.wrapped(line, MenuTheme.FONT_BODY, MenuTheme.TEXT)
 		text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(text)

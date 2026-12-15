@@ -1,0 +1,64 @@
+extends SceneTree
+## Renders the card battle arena mid-fight and saves a PNG.
+## Usage: godot --path . --resolution WxH -s res://tests/visual/capture_arena.gd -- --out=<file.png> [--wave=N]
+
+
+func _initialize() -> void:
+	_capture.call_deferred()
+
+
+func _capture() -> void:
+	var out := "res://build/screenshots/arena.png"
+	var target_wave := 9
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--out="):
+			out = arg.trim_prefix("--out=")
+		elif arg.begins_with("--wave="):
+			target_wave = int(arg.trim_prefix("--wave="))
+	root.content_scale_size = Vector2i(1920, 1080)
+	var arena := (load("res://scenes/card_arena.tscn") as PackedScene).instantiate() as CardArena
+	arena.random_seed = 7
+	arena.deck = PackedStringArray(["ig_aether_dreadnought", "vw_sporeling", "ac_hex_scribe", "sf_dawnbringer_seraph", "ig_coil_weaver"])
+	root.add_child(arena)
+	arena.set_process(false)
+	for i in 3:
+		await process_frame
+	arena.battle.mana = 2000.0
+	for i in 11:
+		arena.summon()
+	# Merge the first matching pair a few times to show higher ranks.
+	for round_index in 3:
+		for unit in arena.battle.board.all_units():
+			var partners := arena.merge_partner_tiles(unit.tile_index)
+			if not partners.is_empty():
+				arena.merge(unit.tile_index, partners[0])
+				break
+	arena.battle.mana = 180.0
+	while arena.waves.wave < target_wave and not arena.battle.is_over():
+		arena.waves.begin_now()
+		arena.advance_step()
+		if arena.waves.wave < target_wave and (arena.waves.phase == CardWaveRunner.Phase.FIGHTING or arena.waves.phase == CardWaveRunner.Phase.SPAWNING):
+			for enemy in arena.battle.living_enemies():
+				enemy.hp = 0.0
+				enemy.alive = false
+	# Tougher enemies so the shot shows them on the lanes.
+	arena.battle.enemy_spawned.connect(func(e: CardEnemy) -> void:
+		e.max_hp *= 12.0
+		e.hp = e.max_hp)
+	var kills := [0]
+	var leaks := [0]
+	arena.battle.enemy_killed.connect(func(_e: CardEnemy, _k: CardUnit) -> void: kills[0] += 1)
+	arena.battle.enemy_leaked.connect(func(_e: CardEnemy) -> void: leaks[0] += 1)
+	for i in 30 * 9:
+		arena.advance_step()
+	print("phase ", arena.waves.phase, " kills ", kills[0], " leaks ", leaks[0], " lives ", arena.battle.lives)
+	arena.battle.lives = maxi(arena.battle.lives, 2)
+	var selected := arena.battle.board.all_units()[0]
+	arena.tap_tile(selected.tile_index)
+	arena._sync_all()
+	for i in 20:
+		await process_frame
+	var image := root.get_texture().get_image()
+	image.save_png(ProjectSettings.globalize_path(out) if out.begins_with("res://") else out)
+	print("Saved ", out, " wave ", arena.waves.wave, " units ", arena.battle.board.all_units().size(), " enemies ", arena.battle.living_enemies().size())
+	quit()
