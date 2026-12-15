@@ -74,9 +74,7 @@ The JSON and the project rules leave the following open, so each is a placeholde
 - **Profile.** The new profile starts with 1,000 gold, 120 gems and every Common and Rare unlocked. The arena names, quest list, rewards, shop prices and chest odds are placeholders too.
 - **Deck synergy badges.** These only count how many deck cards come from each faction. No synergy bonus is applied yet.
 - **Weekend Faction Clash.** The rules shown on its screen are a design preview.
-- **Wave plan.** There are 15 waves. HP is 70 × 1.22^(wave − 1), elites have 2.5× HP, and saboteurs appear from wave 3. The JSON has no wave data.
-- **Kill rewards.** Normal enemies give 10 Mana, elites and saboteurs 15, minibosses 60 and bosses 150.
-- **Battle results.** A win gives +30 trophies and 120 gold, and a loss costs 10 trophies.
+- **Waves, enemies, bosses and trophies.** These now come from `data/world/world.json`. See `docs/WORLD.md`.
 
 ## Out-of-game menus
 
@@ -102,11 +100,39 @@ Screenshots are in `docs/screenshots/menus/`.
 
 ## Battle arena
 
-- **Scene.** `scenes/card_arena.tscn` with `CardArena` (`src/cards/presentation/`). The island, track and grid views come from the Warden battle. Units, enemies and effects are new card views.
+- **Scene.** `scenes/card_arena.tscn` with `CardArena` (`src/cards/presentation/`). Portrait (720×1280 design size). `SkyIsleView` builds the island and `CardBoardView` the board; units, enemies and effects are card views.
+- **Look.** A daytime floating island (`src/vfx/day_sky.gdshader`, clouds, side islands with waterfalls). One winding cobblestone path (`data/battlefields/sky_isle_arena.tres`) runs from the violet portal at the back right, behind the board, to the golden gate and castle tower at the back left. Rune stones and trees sit by the path. The 5×3 board is carved sandstone in a dark wood frame with gold corners. All art is original and procedural (primitive meshes and shaders).
 - **Bottom bar.** The bar holds only the Summon button, which shows the current cost. If the board is full, a "Board Full" toast shows and no Mana is spent.
 - **Merging.** Tap a unit, then tap a glowing twin, or drag one unit onto its twin. A mismatch shows a toast.
-- **HUD.** The left panel shows the gate hearts, the wave count and countdown, the boss tracker and Mana. The right panel inspects the selected unit.
-- **Waves.** `CardWaveRunner` runs 15 waves. Every 5th wave is a boss wave, and waves 3, 8 and 13 bring a miniboss.
+- **HUD.** Top bar: player portrait with level shield, trophies and the gate's 3 hearts; the red wave banner (wave, next boss or the boss's health bar, stage name) with the wave timer and a GO button under it; gold and a settings cog (leaves the battle). Bottom: the Mana pill and the round gold Summon button on a wooden ledge. Tapping a unit shows its details under the top bar.
+- **Waves.** `CardWaveRunner` runs the stage's 30 waves from `world.json`, with bosses on waves 15 and 30. The arena plays the stage that matches the player's trophies.
 - **Old Warden battle.** The card arena replaces the card-select deploy battle from PR 5 in the menu flow. That scene is still in the repo but is no longer opened from the menu.
 
-Screenshots are in `docs/screenshots/card-menu/`.
+Screenshots are in `docs/screenshots/arena-restyle/` (before and after) and `docs/screenshots/card-menu/`.
+
+**Custom additions (arena restyle):** the battle now runs in portrait on phones. The portrait's level shield shows the player's highest stage + 1 (there is no player level yet). The gold pill's plus is decorative (no shop link from battle yet). Enemies get simple figures by roster id (goblin, beetle, weaver, boar, construct, shade). The single path is longer on screen than the old lanes, so enemies and craters look larger and faster on screen; the simulation is unchanged.
+
+## Unit visuals and animation
+
+All unit art is procedural (primitive meshes and CPU particles), original, and runs on the web build's Compatibility renderer.
+
+| Piece | File |
+| --- | --- |
+| Per-card look: figure, palette, idle loop, attack pose, attack and ability effects, timings | `src/cards/presentation/unit_look.gd` |
+| Attack state machine (SPAWN, IDLE, WINDUP, STRIKE, RECOVER, CAST, CHANNEL, JAMMED) | `src/cards/presentation/unit_anim_state.gd` |
+| Procedural figures (one builder per card), idle loops and poses | `src/cards/presentation/unit_rig.gd` |
+| Effects library (projectiles, beams, slashes, cones, lightning, clouds, craters, Merge Burst) | `src/cards/presentation/card_vfx.gd` |
+| Rank badge 1–7 | `src/cards/presentation/rank_badge.gd` |
+| Unit view (pedestal, rig, badge, rings) | `src/cards/presentation/card_unit_view.gd` |
+
+- **Flow.** The simulation deals damage first. `unit_attacked` asks the view's state machine for an attack; the pose winds up, and at the start of STRIKE the view emits `released` and the arena launches that card's attack effect at the target. Abilities play a CAST pose and their effect straight away. Dawnbringer Seraph's attacks hold a CHANNEL state, and the arena keeps one beam on its target that brightens with the damage ramp.
+- **Rank badges.** A dark circle base with a coloured star and the number: 1 Bronze, 2 Silver, 3 Gold, 4 Cyan, 5 Purple, 6 Ruby, 7 Crown (white-gold star plus a crown). The pedestal rim uses the same tier colour and glows from rank 4.
+- **Merge feedback.** Twins of the selected or dragged unit get a pulsing gold ring, a bobbing badge and a valid tile. A merge plays the golden Merge Burst (flash, dome, rings, spark and dust poof), the new rank badge rises from the tile, and the `merge_burst` sound plays.
+- **Screenshots.** `tests/visual/capture_units.gd` (`--set=a`, `b`, `badges`, `merge`, `merge --burst`); images are in `docs/screenshots/unit-visuals/`.
+
+Custom additions (not in the brief or the JSON, so open to change):
+
+- The brief names effects for 9 cards. The other 11 use effects designed from their ability names: Mycelium Sage spore seeds and a root glow, Thornback Pangolin quills and a quill volley, Sylvan Archdruid leaf bolts and a bark dome, Bellringer sound rings and a toll wave, Hex Scribe rune bolts and rune stamps, Hollow Cantor sonic waves and a resonance burst, Rift Shepherd void orbs and a shadow vortex, Vespers Sovereign sigil bolts and a sigil mark (crimson flash on execute), Censer Bearer embers and an incense ring, Aegis Warden golden bolts and a ward shimmer, Solar Cartographer star darts and a star burst.
+- Units turn to face their target while attacking and turn back to the camera when idle.
+- A jammed unit shakes and shows a grey ring over its head, and holds its attack until the jam ends.
+- Merged-away units shrink into their tile instead of vanishing.

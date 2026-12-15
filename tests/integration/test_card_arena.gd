@@ -109,13 +109,147 @@ func test_enemies_walk_the_island_lanes() -> void:
 
 
 func test_boss_tracker_counts_down() -> void:
-	assert_eq(arena.waves.waves_until_boss(), 5)
-	arena.waves.wave = 3
+	assert_eq(arena.waves.wave_count, 30)
+	assert_eq(arena.waves.waves_until_boss(), 15)
+	assert_eq(arena.waves.next_boss_name(), "Golem Chief")
+	arena.waves.wave = 13
 	arena.waves.phase = CardWaveRunner.Phase.BETWEEN
 	assert_eq(arena.waves.waves_until_boss(), 2)
-	arena.waves.wave = 5
+	arena.waves.wave = 15
 	arena.waves.phase = CardWaveRunner.Phase.FIGHTING
 	assert_eq(arena.waves.waves_until_boss(), 0)
-	assert_true(CardWaveRunner.is_boss_wave(10))
-	var plan := CardWaveRunner.plan(5)
-	assert_eq(plan.back()["kind"], CardEnemy.KIND_BOSS)
+	arena.waves.phase = CardWaveRunner.Phase.BETWEEN
+	assert_eq(arena.waves.next_boss_name(), "The Great Corruptor")
+	assert_true(arena.waves.is_boss_wave(30))
+	assert_eq(arena.waves.plan(15).back()["enemy"], "golem_chief")
+	arena._sync_all()
+	var label := arena.hud.find_child("BossLabel", true, false) as Label
+	assert_true(label.text.begins_with("The Great Corruptor"), label.text)
+	assert_eq((arena.hud.find_child("StageLabel", true, false) as Label).text, "SHATTERED CROSSING")
+
+
+
+func test_units_get_their_figure_and_rank_badge() -> void:
+	var unit := arena.battle.add_unit("ig_clockwork_sentinel", 3, 7)
+	await wait_frames(1)
+	var view := arena.get_unit_view(unit.unit_id)
+	assert_eq(view.rig.figure, "sentinel")
+	assert_true(view.rig.has_part("prop"), "the halberd is a posable part")
+	assert_eq(view.get_badge().rank, 7)
+	assert_eq(view.get_rank_text(), "7")
+
+
+func test_attack_releases_the_unit_effect() -> void:
+	var unit := arena.battle.add_unit("vw_sporeling", 2)
+	var enemy := arena.battle.spawn_enemy(100000.0, 0.0)
+	enemy.progress = 4.0
+	arena._sync_all()
+	await wait_frames(1)
+	var view := arena.get_unit_view(unit.unit_id)
+	view._process(1.0)  # past the summon pop
+	arena.battle.basic_attack(unit, enemy)
+	assert_eq(view.anim.releases, 0, "the pose winds up before the release")
+	for i in 4:
+		view._process(0.05)
+	assert_eq(view.anim.releases, 1)
+	assert_true(arena.vfx.count("puffball") >= 1, "Sporeling lobs a puffball")
+
+
+func test_seraph_keeps_a_channel_beam_while_attacking() -> void:
+	var unit := arena.battle.add_unit("sf_dawnbringer_seraph", 7)
+	var enemy := arena.battle.spawn_enemy(100000.0, 0.0)
+	enemy.progress = 6.0
+	arena._sync_all()
+	await wait_frames(1)
+	var view := arena.get_unit_view(unit.unit_id)
+	view._process(1.0)
+	arena.battle.basic_attack(unit, enemy)
+	view._process(0.02)
+	arena._sync_all()
+	assert_true(arena.vfx.has_channel(unit.unit_id), "beam is on")
+	view._process(UnitAnimState.CHANNEL_HOLD + 0.05)
+	arena._sync_all()
+	assert_false(arena.vfx.has_channel(unit.unit_id), "beam stops when attacks stop")
+
+
+func test_twins_glow_on_tap_and_on_drag() -> void:
+	var a := arena.battle.add_unit("vw_sporeling", 0)
+	var b := arena.battle.add_unit("vw_sporeling", 4)
+	var other := arena.battle.add_unit("ac_bellringer", 2)
+	await wait_frames(1)
+	arena.tap_tile(0)
+	assert_true(arena.get_unit_view(b.unit_id).is_twin_highlighted())
+	assert_false(arena.get_unit_view(other.unit_id).is_twin_highlighted())
+	arena.tap_tile(0)
+	assert_false(arena.get_unit_view(b.unit_id).is_twin_highlighted())
+	arena.begin_drag_screen(arena.tile_to_screen(4))
+	assert_true(arena.get_unit_view(a.unit_id).is_twin_highlighted(), "held unit lights its twin")
+	arena.drag_screen(arena.tile_to_screen(4), arena.tile_to_screen(0))
+	assert_eq(arena.drag_tile, -1)
+
+
+func test_merge_plays_the_golden_burst() -> void:
+	arena.battle.add_unit("sf_dawn_lancer", 5)
+	arena.battle.add_unit("sf_dawn_lancer", 9)
+	await wait_frames(1)
+	var result := arena.merge(5, 9)
+	assert_eq(arena.vfx.count("merge_burst"), 1)
+	var rising := arena.vfx.find_child("MergeRank", true, false) as RankBadge
+	assert_not_null(rising, "the new rank number rises from the tile")
+	assert_eq(rising.rank, result.merge_rank)
+	assert_true(Sfx.service().has_event(&"merge_burst"), "merge burst has a sound")
+
+
+func test_portrait_hud_frames_the_island() -> void:
+	get_window().content_scale_size = MainMenu.BATTLE_SCALE_SIZE
+	await wait_frames(3)
+	var view := arena.hud.get_viewport().get_visible_rect().size
+	var free := arena.hud.get_free_rect()
+	var banner := arena.hud.find_child("WaveBanner", true, false) as Control
+	var mana := arena.hud.find_child("ManaPill", true, false) as Control
+	assert_true(free.position.y >= banner.get_global_rect().end.y - 1.0, "the island starts below the wave banner")
+	assert_true(free.end.y <= mana.get_global_rect().position.y + 1.0, "and ends above the Mana pill")
+	var summon := arena.hud.summon_button.get_global_rect()
+	assert_almost_eq(summon.get_center().x, view.x * 0.5, 2.0, "Summon sits in the middle")
+	assert_true(summon.end.y > view.y - 40.0, "at the bottom of the screen")
+	# The whole board is on screen inside the free area.
+	for tile in [0, 4, 10, 14]:
+		var at := arena.tile_to_screen(tile)
+		assert_true(free.grow(2.0).has_point(at), "tile %d at %s" % [tile, at])
+
+
+func test_wave_banner_and_wallet() -> void:
+	arena.hud.set_player(1250, 3400, 2)
+	arena._sync_all()
+	assert_eq((arena.hud.find_child("WaveLabel", true, false) as Label).text, "WAVE 0 / 30")
+	assert_true((arena.hud.find_child("BossLabel", true, false) as Label).text.begins_with("Golem Chief"))
+	assert_eq((arena.hud.find_child("ManaLabel", true, false) as Label).text, "MANA: %d" % floori(arena.battle.mana))
+	assert_eq((arena.hud.find_child("TrophyLabel", true, false) as Label).text, "1,250")
+	assert_eq(arena.hud.avatar.level, 2)
+	assert_false((arena.hud.find_child("UnitPanel", true, false) as Control).visible, "unit details hide until a unit is tapped")
+
+
+func test_island_has_one_path_from_portal_to_gate() -> void:
+	assert_true(arena.battlefield_view is SkyIsleView)
+	assert_true(arena.grid_view is CardBoardView)
+	assert_eq(arena.routes.size(), 1)
+	var island := arena.battlefield_view as SkyIsleView
+	var route := arena.routes[0]
+	assert_true(route.sample(0.0).distance_to(island.portal.position) < 0.5, "enemies start at the portal")
+	assert_true(route.sample(route.length).distance_to(island.gate.position) < 1.5, "and end at the gate")
+	assert_true(island.portal.position.x > 0.0 and island.gate.position.x < 0.0, "portal right, gate left")
+	# The path runs behind the board, never across it.
+	var board_back := arena._tile_world(0).z - arena.layout.tile_size
+	var d := 0.0
+	while d < route.length:
+		assert_true(route.sample(d).z < board_back, "path point %s is behind the board" % route.sample(d))
+		d += 1.0
+
+
+func test_enemies_get_a_figure_for_their_kind() -> void:
+	assert_eq(CardEnemyView.figure_family("spore_goblin", "normal"), "goblin")
+	assert_eq(CardEnemyView.figure_family("void_beetle", "saboteur"), "beetle")
+	assert_eq(CardEnemyView.figure_family("bramble_boar", "elite"), "boar")
+	assert_eq(CardEnemyView.figure_family("golem_chief", "boss"), "construct")
+	assert_eq(CardEnemyView.figure_family("gloom_weaver", "boss"), "weaver")
+	assert_eq(CardEnemyView.figure_family("great_corruptor", "boss"), "shade")

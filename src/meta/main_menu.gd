@@ -14,7 +14,7 @@ const TABS: Array[String] = ["Battle", "Deck", "Shop", "Clan", "Quests", "Events
 const TAB_ICONS: Array[String] = ["battle", "deck", "shop", "clan", "quests", "events"]
 ## The menu's logical size. The battle scene uses 1920×1080 landscape.
 const MENU_SCALE_SIZE := Vector2i(720, 1280)
-const BATTLE_SCALE_SIZE := Vector2i(1920, 1080)
+const BATTLE_SCALE_SIZE := Vector2i(720, 1280)
 const COLUMN_WIDTH := 720.0
 const FILTERS: Array[String] = ["All", "Iron & Gear", "Verdant Wilds", "Abyssal Choir", "Sunforged"]
 ## Leaderboard rows shown before the list is cut (the player's row is always
@@ -494,7 +494,7 @@ func _deck_strip(tile_size: Vector2, swap_targets: bool) -> Control:
 func launch_battle() -> void:
 	get_window().content_scale_size = BATTLE_SCALE_SIZE
 	if OS.has_feature("mobile"):
-		DisplayServer.screen_set_orientation(DisplayServer.SCREEN_SENSOR_LANDSCAPE)
+		DisplayServer.screen_set_orientation(DisplayServer.SCREEN_PORTRAIT)
 	var arena := (load("res://scenes/card_arena.tscn") as PackedScene).instantiate() as CardArena
 	arena.profile = profile
 	arena.deck = profile.deck

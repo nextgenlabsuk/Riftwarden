@@ -1,8 +1,10 @@
 class_name CardArenaHud
 extends CanvasLayer
-## HUD for the card battle arena (landscape).
-## Top left: arena, gate hearts, wave and boss tracker, Mana, objective.
-## Top right: the selected unit. Bottom: only the Summon button.
+## HUD for the card battle arena, laid out for a portrait phone screen.
+## Top bar: player portrait with trophies and the gate's 3 hearts, the red
+## wave banner (wave, next boss or the boss's health, the wave timer), gold
+## and settings. Bottom: the Mana pill and the round Summon button (the only
+## control in the bottom bar). A unit's details appear when it is tapped.
 
 signal summon_pressed
 signal begin_wave_pressed
@@ -10,28 +12,42 @@ signal menu_pressed
 signal play_again_pressed
 signal battlefield_rect_changed(rect: Rect2)
 
-const LEFT_WIDTH := 300.0
-const RIGHT_WIDTH := 360.0
-const EDGE := 16.0
-const GAP := 12.0
+const EDGE := 12.0
+const TOP_HEIGHT := 150.0
+const BANNER_WIDTH := 250.0
+const INFO_WIDTH := 300.0
+const PLANK_HEIGHT := 58.0
+const PILL_BG := Color(0.1, 0.17, 0.3, 0.88)
+const PILL_BORDER := Color(0.35, 0.5, 0.72)
+const BANNER_BG := Color(0.62, 0.13, 0.1)
+const BANNER_BORDER := Color(0.36, 0.12, 0.06)
 
 var input_surface: BattlefieldInput
 var hearts: HeartsDisplay
 var summon_button: SummonButton
 var toast: Toast
+var avatar: PlayerAvatar
 
 var _root: Control
 var _frame: Control
-var _left: PanelContainer
-var _right: PanelContainer
+var _top_left: Control
+var _banner: PanelContainer
+var _timer_pill: PanelContainer
+var _top_right: HBoxContainer
 var _wave_label: Label
 var _boss_label: Label
+var _stage_label: Label
 var _boss_bar: ProgressBar
 var _countdown_label: Label
 var _begin_button: Button
 var _mana_label: Label
+var _mana_pill: PanelContainer
+var _trophy_label: Label
+var _gold_label: Label
+var _right: PanelContainer
 var _info: VBoxContainer
 var _bottom: HBoxContainer
+var _plank: Control
 var _result: PanelContainer
 var _free_rect: Rect2
 
@@ -45,12 +61,17 @@ func _ready() -> void:
 	_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	input_surface = BattlefieldInput.new()
 	_root.add_child(input_surface)
+	_plank = WoodPlank.new()
+	_root.add_child(_plank)
 	_frame = Control.new()
 	_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(_frame)
 	_frame.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_build_left()
-	_build_right()
+	_build_top_left()
+	_build_banner()
+	_build_top_right()
+	_build_info()
+	_build_mana()
 	_bottom = HBoxContainer.new()
 	_bottom.name = "BottomBar"
 	_bottom.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -69,115 +90,270 @@ func get_free_rect() -> Rect2:
 	return _free_rect
 
 
-func _build_left() -> void:
-	_left = PanelContainer.new()
-	_left.name = "StatusPanel"
-	_frame.add_child(_left)
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 6)
-	_left.add_child(box)
-	box.add_child(UiTheme.make_label("SHATTERED CROSSING", UiTheme.FONT_TITLE, UiTheme.TEXT))
-	box.add_child(UiTheme.make_heading("Gate"))
+static func pill_style(background: Color = PILL_BG, border: Color = PILL_BORDER, radius: int = 18) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = background
+	style.border_color = border
+	style.set_border_width_all(2)
+	style.set_corner_radius_all(radius)
+	style.content_margin_left = 10
+	style.content_margin_right = 10
+	style.content_margin_top = 4
+	style.content_margin_bottom = 4
+	style.shadow_color = Color(0, 0, 0, 0.3)
+	style.shadow_size = 3
+	style.shadow_offset = Vector2(0, 2)
+	style.anti_aliasing = true
+	return style
+
+
+func _build_top_left() -> void:
+	_top_left = Control.new()
+	_top_left.name = "StatusPanel"
+	_top_left.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_frame.add_child(_top_left)
+	avatar = PlayerAvatar.new(78.0)
+	_top_left.add_child(avatar)
+	var trophies := PanelContainer.new()
+	trophies.name = "TrophyPill"
+	trophies.add_theme_stylebox_override("panel", pill_style())
+	trophies.position = Vector2(84, 6)
+	trophies.custom_minimum_size = Vector2(122, 34)
+	_top_left.add_child(trophies)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 6)
+	trophies.add_child(row)
+	row.add_child(MenuIcon.new("trophy", MenuTheme.TROPHY, 22.0))
+	_trophy_label = UiTheme.make_label("0", 20, UiTheme.TEXT)
+	_trophy_label.name = "TrophyLabel"
+	row.add_child(_trophy_label)
 	hearts = HeartsDisplay.new()
-	box.add_child(hearts)
-	box.add_child(UiTheme.make_heading("Wave"))
-	_wave_label = UiTheme.make_label("0 / 15", UiTheme.FONT_TITLE, UiTheme.TEXT)
+	hearts.position = Vector2(84, 42)
+	hearts.scale = Vector2(0.82, 0.82)
+	_top_left.add_child(hearts)
+
+
+func _build_banner() -> void:
+	_banner = PanelContainer.new()
+	_banner.name = "WaveBanner"
+	var style := pill_style(BANNER_BG, BANNER_BORDER, 12)
+	style.set_border_width_all(3)
+	style.border_width_bottom = 5
+	style.content_margin_left = 12
+	style.content_margin_right = 12
+	style.content_margin_top = 6
+	style.content_margin_bottom = 8
+	_banner.add_theme_stylebox_override("panel", style)
+	_frame.add_child(_banner)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 3)
+	_banner.add_child(box)
+	_wave_label = UiTheme.make_label("WAVE 0 / 30", 22, Color(1.0, 0.95, 0.85))
 	_wave_label.name = "WaveLabel"
+	_wave_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(_wave_label)
-	_countdown_label = UiTheme.make_label("", UiTheme.FONT_SMALL, UiTheme.GOLD)
-	box.add_child(_countdown_label)
+	_boss_label = UiTheme.make_label("", 16, Color(1.0, 0.85, 0.6))
+	_boss_label.name = "BossLabel"
+	_boss_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_boss_label.clip_text = true
+	box.add_child(_boss_label)
+	var bar_holder := Control.new()
+	bar_holder.custom_minimum_size = Vector2(0, 24)
+	bar_holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(bar_holder)
+	_boss_bar = ProgressBar.new()
+	_boss_bar.name = "BossBar"
+	_boss_bar.show_percentage = false
+	_boss_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var bar_bg := StyleBoxFlat.new()
+	bar_bg.bg_color = Color(0.25, 0.04, 0.04)
+	bar_bg.border_color = Color(0.2, 0.05, 0.03)
+	bar_bg.set_border_width_all(2)
+	bar_bg.set_corner_radius_all(8)
+	_boss_bar.add_theme_stylebox_override("background", bar_bg)
+	var fill := StyleBoxFlat.new()
+	fill.bg_color = Color(0.95, 0.25, 0.2)
+	fill.set_corner_radius_all(8)
+	_boss_bar.add_theme_stylebox_override("fill", fill)
+	bar_holder.add_child(_boss_bar)
+	_boss_bar.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_boss_bar.offset_top = 3
+	_boss_bar.offset_bottom = -3
+	var skull := ArenaIcon.new("skull", Color(0.96, 0.92, 0.85), 24.0)
+	bar_holder.add_child(skull)
+	skull.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	skull.position.y -= 2
+	_stage_label = UiTheme.make_label("SHATTERED CROSSING", 13, Color(1.0, 0.85, 0.7, 0.85))
+	_stage_label.name = "StageLabel"
+	_stage_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(_stage_label)
+	# The timer hangs below the banner; Begin wave sits beside it.
+	_timer_pill = PanelContainer.new()
+	_timer_pill.name = "TimerPill"
+	_timer_pill.add_theme_stylebox_override("panel", pill_style(Color(0.2, 0.08, 0.06, 0.92), BANNER_BORDER, 14))
+	_frame.add_child(_timer_pill)
+	var timer_row := HBoxContainer.new()
+	timer_row.add_theme_constant_override("separation", 6)
+	_timer_pill.add_child(timer_row)
+	timer_row.add_child(ArenaIcon.new("clock", Color(0.98, 0.85, 0.5), 20.0))
+	_countdown_label = UiTheme.make_label("", 18, UiTheme.TEXT)
+	_countdown_label.name = "CountdownLabel"
+	timer_row.add_child(_countdown_label)
 	_begin_button = Button.new()
 	_begin_button.name = "BeginWave"
-	_begin_button.text = "BEGIN WAVE NOW"
+	_begin_button.text = "GO"
+	_begin_button.focus_mode = Control.FOCUS_NONE
+	_begin_button.add_theme_font_size_override("font_size", 16)
+	var go := pill_style(Color(0.3, 0.72, 0.28), Color(0.15, 0.4, 0.12), 12)
+	go.content_margin_top = 0
+	go.content_margin_bottom = 0
+	_begin_button.add_theme_stylebox_override("normal", go)
+	_begin_button.add_theme_stylebox_override("hover", go)
+	_begin_button.add_theme_stylebox_override("pressed", go)
+	_begin_button.add_theme_color_override("font_color", Color.WHITE)
 	_begin_button.pressed.connect(func() -> void: begin_wave_pressed.emit())
-	box.add_child(_begin_button)
-	_boss_label = UiTheme.make_label("", UiTheme.FONT_SMALL, Color(0.85, 0.55, 1.0))
-	_boss_label.name = "BossLabel"
-	box.add_child(_boss_label)
-	_boss_bar = ProgressBar.new()
-	_boss_bar.show_percentage = false
-	_boss_bar.custom_minimum_size.y = 12
-	UiTheme.fill_bar_color(_boss_bar, Color(0.75, 0.35, 1.0))
-	_boss_bar.visible = false
-	box.add_child(_boss_bar)
-	box.add_child(UiTheme.make_heading("Mana"))
-	_mana_label = UiTheme.make_label("0", UiTheme.FONT_HUGE, UiTheme.ENERGY)
-	_mana_label.name = "ManaLabel"
-	box.add_child(_mana_label)
-	var objective := UiTheme.make_label("Summon units, merge twins, hold the gate.", UiTheme.FONT_SMALL, UiTheme.TEXT_DIM)
-	objective.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	objective.custom_minimum_size.x = LEFT_WIDTH - 40
-	box.add_child(objective)
+	timer_row.add_child(_begin_button)
 
 
-func _build_right() -> void:
+func _build_top_right() -> void:
+	_top_right = HBoxContainer.new()
+	_top_right.name = "Wallet"
+	_top_right.add_theme_constant_override("separation", 8)
+	_frame.add_child(_top_right)
+	var gold := PanelContainer.new()
+	gold.name = "GoldPill"
+	gold.add_theme_stylebox_override("panel", pill_style())
+	gold.custom_minimum_size = Vector2(150, 40)
+	_top_right.add_child(gold)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 6)
+	gold.add_child(row)
+	row.add_child(MenuIcon.new("gold", Color(1.0, 0.8, 0.25), 28.0))
+	_gold_label = UiTheme.make_label("0", 20, UiTheme.TEXT)
+	_gold_label.name = "GoldLabel"
+	_gold_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(_gold_label)
+	row.add_child(ArenaIcon.new("plus", Color(0.36, 0.78, 0.3), 26.0))
+	var settings := Button.new()
+	settings.name = "Settings"
+	settings.focus_mode = Control.FOCUS_NONE
+	settings.custom_minimum_size = Vector2(44, 44)
+	var cog_style := pill_style(Color(0.2, 0.36, 0.62), Color(0.1, 0.18, 0.35), 10)
+	for state: String in ["normal", "hover", "pressed"]:
+		settings.add_theme_stylebox_override(state, cog_style)
+	settings.tooltip_text = "Leave battle"
+	settings.pressed.connect(func() -> void: menu_pressed.emit())
+	var cog := MenuIcon.new("gear", Color(0.92, 0.95, 1.0), 30.0)
+	settings.add_child(cog)
+	cog.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_top_right.add_child(settings)
+
+
+func _build_info() -> void:
 	_right = PanelContainer.new()
 	_right.name = "UnitPanel"
+	var style := pill_style(Color(0.12, 0.1, 0.08, 0.9), UiTheme.PANEL_BORDER, 12)
+	style.set_content_margin_all(12)
+	_right.add_theme_stylebox_override("panel", style)
 	_frame.add_child(_right)
 	_info = VBoxContainer.new()
-	_info.add_theme_constant_override("separation", 6)
+	_info.add_theme_constant_override("separation", 4)
 	_right.add_child(_info)
 	show_unit(null)
 
 
-func set_status(lives: int, wave: int, wave_count: int, countdown: float, waves_until_boss: int, boss: CardEnemy, mana: float) -> void:
+func _build_mana() -> void:
+	_mana_pill = PanelContainer.new()
+	_mana_pill.name = "ManaPill"
+	_mana_pill.add_theme_stylebox_override("panel", pill_style(PILL_BG, Color(0.4, 0.75, 0.95), 22))
+	_frame.add_child(_mana_pill)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	_mana_pill.add_child(row)
+	row.add_child(ArenaIcon.new("mana", Color(0.35, 0.82, 1.0), 32.0))
+	_mana_label = UiTheme.make_label("MANA: 0", 22, Color(0.92, 0.97, 1.0))
+	_mana_label.name = "ManaLabel"
+	row.add_child(_mana_label)
+
+
+func set_stage_name(stage_name: String) -> void:
+	_stage_label.text = stage_name.to_upper()
+
+
+## Trophies, gold and level for the top bar (from the player profile).
+func set_player(trophies: int, gold: int, level: int) -> void:
+	_trophy_label.text = MenuTheme.thousands(trophies)
+	_gold_label.text = MenuTheme.thousands(gold)
+	avatar.level = level
+
+
+func set_status(lives: int, wave: int, wave_count: int, countdown: float, waves_until_boss: int, boss: CardEnemy, mana: float,
+		next_boss_name: String = "") -> void:
 	hearts.lives = lives
-	_wave_label.text = "%d / %d" % [wave, wave_count]
+	_wave_label.text = "WAVE %d / %d" % [wave, wave_count]
 	var waiting := countdown > 0.0
-	_countdown_label.visible = waiting
 	_begin_button.visible = waiting
-	if waiting:
-		_countdown_label.text = ("First wave in %ds" if wave == 0 else "Next wave in %ds") % ceili(countdown)
+	_countdown_label.text = "%ds" % ceili(countdown) if waiting else "Fight!"
 	if boss != null:
-		_boss_label.text = "BOSS · %d%%" % ceili(boss.hp_ratio() * 100.0)
-		_boss_bar.visible = true
+		var boss_name := boss.display_name if not boss.display_name.is_empty() else "Boss"
+		_boss_label.text = "%s · %d%%" % [boss_name, ceili(boss.hp_ratio() * 100.0)]
 		_boss_bar.value = boss.hp_ratio() * 100.0
 	else:
-		_boss_bar.visible = false
-		_boss_label.text = "Boss wave next" if waves_until_boss == 1 else "Boss in %d waves" % waves_until_boss
-	_mana_label.text = str(floori(mana))
+		var who := next_boss_name if not next_boss_name.is_empty() else "Boss"
+		if waves_until_boss < 0:
+			_boss_label.text = "No bosses left"
+			_boss_bar.value = 0.0
+		else:
+			if waves_until_boss == 0:
+				_boss_label.text = "%s this wave" % who
+			elif waves_until_boss == 1:
+				_boss_label.text = "%s next wave" % who
+			else:
+				_boss_label.text = "%s in %d waves" % [who, waves_until_boss]
+			# The bar fills as the boss draws near.
+			_boss_bar.value = 100.0 * (1.0 - clampf(float(waves_until_boss) / 15.0, 0.0, 1.0))
+	_mana_label.text = "MANA: %d" % floori(mana)
 
 
 func set_summon(cost: float, can_summon: bool, board_full: bool) -> void:
 	summon_button.set_state(roundi(cost), can_summon, board_full)
 
 
-## Fills the right panel with a unit's details, or a hint when none is selected.
+## Shows a unit's details under the top bar, or hides the panel.
 func show_unit(unit: CardUnit, partners: int = 0) -> void:
 	for child in _info.get_children():
 		_info.remove_child(child)
 		child.queue_free()
+	_right.visible = unit != null
 	if unit == null:
-		_info.add_child(UiTheme.make_heading("Your board"))
-		var hint := UiTheme.make_label("Tap Summon for a random unit on a random tile. Tap a unit to inspect it, then tap a glowing twin (or drag onto it) to merge.", UiTheme.FONT_SMALL, UiTheme.TEXT)
-		hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		hint.custom_minimum_size.x = RIGHT_WIDTH - 40
-		_info.add_child(hint)
 		return
 	var card := unit.card
 	var faction := str(card.get("faction", ""))
-	_info.add_child(UiTheme.make_label(("%s · %s" % [faction, card.get("rarity", "")]).to_upper(), UiTheme.FONT_SMALL, MenuTheme.faction_color(faction).lightened(0.3)))
-	var title := UiTheme.make_label(str(card.get("name", "")), UiTheme.FONT_TITLE, UiTheme.TEXT)
+	_info.add_child(UiTheme.make_label(("%s · %s" % [faction, card.get("rarity", "")]).to_upper(), 14, MenuTheme.faction_color(faction).lightened(0.3)))
+	var title := UiTheme.make_label(str(card.get("name", "")), 24, UiTheme.TEXT)
 	title.name = "UnitName"
 	_info.add_child(title)
-	_info.add_child(UiTheme.make_label("Rank %d  ·  Damage %d  ·  %.2f/s" % [unit.merge_rank, roundi(unit.stats.attack_damage), unit.effective_attack_speed()], UiTheme.FONT_SMALL, UiTheme.TEXT))
+	_info.add_child(UiTheme.make_label("Rank %d  ·  Damage %d  ·  %.2f/s" % [unit.merge_rank, roundi(unit.stats.attack_damage), unit.effective_attack_speed()], 15, UiTheme.TEXT))
 	var ability: Dictionary = unit.ability
-	_info.add_child(UiTheme.make_label(str(ability.get("name", "")), UiTheme.FONT_BODY, UiTheme.GOLD))
-	var text := UiTheme.make_label(CardText.ability_text(card), UiTheme.FONT_SMALL, UiTheme.TEXT)
+	_info.add_child(UiTheme.make_label(str(ability.get("name", "")), 18, UiTheme.GOLD))
+	var text := UiTheme.make_label(CardText.ability_text(card), 14, UiTheme.TEXT)
 	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	text.custom_minimum_size.x = RIGHT_WIDTH - 40
+	text.custom_minimum_size.x = INFO_WIDTH - 30
 	_info.add_child(text)
-	var bonus := UiTheme.make_label(("Merge bonus active: " if unit.merge_bonus_active() else "Merge bonus at rank 2: ") + CardText.merge_bonus_text(card), UiTheme.FONT_SMALL, UiTheme.ACCENT if unit.merge_bonus_active() else UiTheme.TEXT_DIM)
+	var bonus := UiTheme.make_label(("Merge bonus active: " if unit.merge_bonus_active() else "Merge bonus at rank 2: ") + CardText.merge_bonus_text(card), 14, UiTheme.ACCENT if unit.merge_bonus_active() else UiTheme.TEXT_DIM)
 	bonus.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	bonus.custom_minimum_size.x = RIGHT_WIDTH - 40
+	bonus.custom_minimum_size.x = INFO_WIDTH - 30
 	_info.add_child(bonus)
 	var hint := "Tap a glowing twin to merge (%d on the board)." % partners if partners > 0 else "No twin of the same rank yet."
-	_info.add_child(UiTheme.make_label(hint, UiTheme.FONT_SMALL, UiTheme.GOLD if partners > 0 else UiTheme.TEXT_DIM))
+	_info.add_child(UiTheme.make_label(hint, 14, UiTheme.GOLD if partners > 0 else UiTheme.TEXT_DIM))
+	_right.reset_size()
 
 
 func show_toast(text: String) -> void:
 	if not text.is_empty():
 		toast.show_message(text)
+		toast.reset_size()
+		_layout()
 
 
 ## Victory or defeat card with Play again and Menu.
@@ -220,18 +396,55 @@ func _layout() -> void:
 	_frame.offset_top = EDGE
 	_frame.offset_right = -EDGE
 	_frame.offset_bottom = -EDGE
-	var frame := _frame.size
-	_left.position = Vector2.ZERO
-	_left.size = Vector2(LEFT_WIDTH, 0)
-	_right.size = Vector2(RIGHT_WIDTH, 0)
-	_right.position = Vector2(frame.x - RIGHT_WIDTH, 0)
+	var frame := view - Vector2(EDGE, EDGE) * 2.0
+	_top_left.position = Vector2.ZERO
+	_banner.custom_minimum_size = Vector2(BANNER_WIDTH, 0)
+	_banner.reset_size()
+	_banner.position = Vector2((frame.x - _banner.size.x) * 0.5, -4)
+	_timer_pill.reset_size()
+	_timer_pill.position = Vector2((frame.x - _timer_pill.size.x) * 0.5, _banner.position.y + _banner.size.y - 6)
+	_top_right.size = _top_right.get_combined_minimum_size()
+	_top_right.position = Vector2(frame.x - _top_right.size.x, 4)
+	_right.reset_size()
+	_right.size.x = INFO_WIDTH
+	_right.position = Vector2(0, TOP_HEIGHT - 20)
 	var bar_height := _bottom.get_combined_minimum_size().y
 	_bottom.size = Vector2(frame.x, bar_height)
-	_bottom.position = Vector2(0, frame.y - bar_height)
-	toast.position = Vector2((frame.x - toast.size.x) * 0.5, 0)
+	_bottom.position = Vector2(0, frame.y - bar_height + EDGE * 0.5)
+	_plank.position = Vector2(0, view.y - PLANK_HEIGHT)
+	_plank.size = Vector2(view.x, PLANK_HEIGHT)
+	_mana_pill.reset_size()
+	var summon_left := (frame.x - SummonButton.BUTTON_SIZE.x) * 0.5
+	var mana_y := frame.y - PLANK_HEIGHT - _mana_pill.size.y - 18
+	_mana_pill.position = Vector2(0, mana_y) if summon_left > _mana_pill.size.x + 8 else Vector2(0, _bottom.position.y - _mana_pill.size.y - 6)
+	toast.position = Vector2((frame.x - toast.size.x) * 0.5, _timer_pill.position.y + _timer_pill.size.y + 8)
 	if _result != null:
 		_result.position = (view - _result.size) * 0.5
-	var rect := Rect2(EDGE + LEFT_WIDTH + GAP, EDGE, frame.x - LEFT_WIDTH - RIGHT_WIDTH - GAP * 2.0, frame.y - bar_height - GAP)
+	var top := EDGE + _timer_pill.position.y + _timer_pill.size.y + 4
+	var bottom := EDGE + minf(_bottom.position.y + 24.0, _mana_pill.position.y)
+	var rect := Rect2(0, top, view.x, maxf(bottom - top, 100.0))
 	if rect != _free_rect:
 		_free_rect = rect
 		battlefield_rect_changed.emit(rect)
+
+
+## The wooden ledge along the bottom of the screen, under the Summon button.
+class WoodPlank:
+	extends Control
+
+	func _init() -> void:
+		name = "WoodPlank"
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _draw() -> void:
+		draw_rect(Rect2(Vector2.ZERO, size), Color(0.42, 0.26, 0.14))
+		draw_rect(Rect2(Vector2.ZERO, Vector2(size.x, 6)), Color(0.62, 0.42, 0.24))
+		draw_rect(Rect2(Vector2(0, size.y * 0.5), Vector2(size.x, 2)), Color(0.3, 0.18, 0.09))
+		var x := 0.0
+		var k := 0
+		while x < size.x:
+			var w := 140.0 + float((k * 37) % 60)
+			draw_line(Vector2(x, 6 if k % 2 == 0 else size.y * 0.5), Vector2(x, size.y * 0.5 if k % 2 == 0 else size.y), Color(0.28, 0.16, 0.08), 2.0)
+			draw_circle(Vector2(x + 10, size.y * 0.27), 2.5, Color(0.75, 0.6, 0.4))
+			x += w
+			k += 1

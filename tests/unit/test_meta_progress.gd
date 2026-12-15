@@ -47,11 +47,12 @@ func test_profile_round_trips_through_json() -> void:
 
 func test_arena_progress() -> void:
 	assert_eq(profile.arena_name(), "Shattered Crossing")
-	profile.trophies = 200
+	profile.trophies = 100
 	assert_almost_eq(profile.arena_progress(), 0.5, 0.001)
-	profile.trophies = 1000
+	profile.trophies = 500
 	assert_eq(profile.arena_index(), 2)
-	assert_eq(profile.next_arena_trophies(), 1800)
+	assert_eq(profile.arena_name(), "Sporewood Thicket")
+	assert_eq(profile.next_arena_trophies(), 1000)
 
 
 func test_quests_count_battle_events_and_pay_once() -> void:

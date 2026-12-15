@@ -1,7 +1,8 @@
 class_name CardArena
 extends Node3D
-## The card battle arena: the 5×3 board on the floating island, enemies on
-## the portal lanes, the gate with 3 hearts, and the Summon-only bottom bar.
+## The card battle arena (portrait): the 5×3 board on a floating island in a
+## daytime sky, enemies walking the winding path from the portal to the gate
+## (3 hearts), and the Summon-only bottom bar.
 ## Runs CardBattle and CardWaveRunner at a fixed 30 Hz and mirrors them in 3D.
 ##
 ## Input: tap a unit to select it, then tap a glowing twin (same card, same
@@ -12,14 +13,16 @@ signal finished(victory: bool)
 const STEP := CardBattle.STEP
 const HAZARD_COLORS: Dictionary = {&"crater": Color(1.0, 0.35, 0.15, 0.3), &"scorch": Color(1.0, 0.7, 0.2, 0.35)}
 ## [Custom addition] Trophy and gold results for a finished battle.
-const WIN_TROPHIES := 30
-const LOSS_TROPHIES := -10
-const WIN_GOLD := 120
 
 @export var layout: BattlefieldLayout
-@export var wave_count: int = 15
+## Overrides the wave count from world.json (0 = use the data).
+@export var wave_count: int = 0
+## World stage to play. Empty: the profile's stage by trophies, else the first.
+@export var stage_id: String = ""
 
 var registry: CardRegistry
+var world: WorldData
+var stage: Dictionary = {}
 var battle: CardBattle
 var waves: CardWaveRunner
 var geometry: GridGeometry
@@ -32,6 +35,10 @@ var quests: QuestBoard
 var random_seed: int = 0
 ## Tile of the selected unit, or -1.
 var selected_tile: int = -1
+## Tile of the unit being dragged, or -1 (its twins glow while held).
+var drag_tile: int = -1
+## Unit animation and attack effects.
+var vfx: CardVfx
 
 @onready var battlefield_view: BattlefieldView = $BattlefieldView
 @onready var grid_view: GridView = $GridView
@@ -45,9 +52,14 @@ var _unit_views: Dictionary = {}  # unit_id -> CardUnitView
 var _enemy_views: Dictionary = {}  # enemy_id -> CardEnemyView
 var _accumulator: float = 0.0
 var _tile_marks: Dictionary = {}  # tile -> MeshInstance3D (star-lines and wards)
+var _boss_marks: Dictionary = {}  # tile -> MeshInstance3D (tile stuns and webs)
 var _tether_nodes: Array[Node3D] = []
-var _hazard_nodes: Dictionary = {}  # hazard Dictionary -> Array of MeshInstance3D
+## [hazard Dictionary, Array of Node3D] pairs. Matched by identity: the
+## simulation mutates each hazard (its timer), so it cannot be a dictionary key.
+var _hazard_nodes: Array[Array] = []
 var _ended: bool = false
+var _last_target: Dictionary = {}  # unit_id -> enemy_id of its latest attack
+var _tether_refresh: float = 0.0
 
 
 func _ready() -> void:
@@ -60,7 +72,11 @@ func _ready() -> void:
 	battle.lane_count = maxi(layout.routes.size(), 1)
 	if profile != null:
 		battle.factory.card_levels = profile.card_levels_for(deck)
-	waves = CardWaveRunner.new(battle, wave_count)
+	world = WorldData.load_default()
+	if stage_id.is_empty():
+		stage_id = str(profile.current_stage().get("id", "")) if profile != null else str(world.stages[0].get("id", ""))
+	waves = CardWaveRunner.new(battle, world, stage_id, wave_count)
+	stage = waves.stage
 	geometry = GridGeometry.new(layout)
 	for points in layout.routes:
 		routes.append(RoutePath.new(points))
@@ -69,6 +85,8 @@ func _ready() -> void:
 		quests.refresh()
 		quests.watch(battle)
 
+	vfx = CardVfx.new()
+	fx_layer.add_child(vfx)
 	battlefield_view.build(layout, geometry)
 	grid_view.build(geometry)
 	camera_rig.bounds = layout.gameplay_bounds
@@ -83,8 +101,13 @@ func _ready() -> void:
 	battle.ability_fired.connect(_on_ability_fired)
 	battle.hazard_detonated.connect(_on_hazard_detonated)
 	battle.ward_broken.connect(func(tile: int) -> void: _pulse_tile(tile, Color(0.5, 0.8, 1.0)))
-	waves.wave_started.connect(func(wave: int, boss: bool) -> void:
-		hud.show_toast("Boss wave %d!" % wave if boss else "Wave %d" % wave))
+	battle.tiles_stunned.connect(_on_tiles_stunned)
+	battle.webs_spawned.connect(_on_webs_spawned)
+	battle.boss_healed.connect(_on_boss_healed)
+	waves.wave_started.connect(_on_wave_started)
+	hud.set_stage_name(str(stage.get("name", "")))
+	if profile != null:
+		hud.set_player(profile.trophies, profile.gold, profile.highest_stage + 1)
 	waves.all_waves_cleared.connect(func() -> void: _end(true))
 
 	hud.summon_pressed.connect(summon)
@@ -92,6 +115,7 @@ func _ready() -> void:
 	hud.battlefield_rect_changed.connect(func(_r: Rect2) -> void: refit_camera())
 	hud.input_surface.tapped.connect(tap_screen)
 	hud.input_surface.dragged.connect(drag_screen)
+	hud.input_surface.drag_started.connect(begin_drag_screen)
 	hud.play_again_pressed.connect(_play_again)
 	hud.menu_pressed.connect(_back_to_menu)
 	_sync_all()
@@ -135,7 +159,18 @@ func summon() -> CardUnit:
 
 
 func tap_screen(screen_position: Vector2) -> void:
+	drag_tile = -1
 	tap_tile(screen_to_tile(screen_position))
+
+
+## A press on a unit started moving: light up its twins while it is held.
+func begin_drag_screen(from_position: Vector2) -> void:
+	begin_drag_tile(screen_to_tile(from_position))
+
+
+func begin_drag_tile(tile: int) -> void:
+	drag_tile = tile if tile >= 0 and battle.board.unit_at(tile) != null else -1
+	_sync_all()
 
 
 func tap_tile(tile: int) -> void:
@@ -153,6 +188,7 @@ func tap_tile(tile: int) -> void:
 
 
 func drag_screen(from_position: Vector2, to_position: Vector2) -> void:
+	drag_tile = -1
 	var from_tile := screen_to_tile(from_position)
 	var to_tile := screen_to_tile(to_position)
 	if from_tile < 0 or battle.board.unit_at(from_tile) == null or to_tile < 0 or to_tile == from_tile:
@@ -166,7 +202,7 @@ func merge(source_tile: int, target_tile: int) -> CardUnit:
 		hud.show_toast(battle.last_error)
 		grid_view.flash_invalid(_cell(target_tile))
 	else:
-		Sfx.play(&"merge")
+		Sfx.play(&"merge_burst")
 		selected_tile = target_tile
 	_sync_all()
 	return result
@@ -208,26 +244,33 @@ func _sync_all() -> void:
 		if enemy.alive and enemy.is_boss():
 			boss = enemy
 	var countdown := waves.countdown if waves.phase == CardWaveRunner.Phase.PREPARING or waves.phase == CardWaveRunner.Phase.BETWEEN else 0.0
-	hud.set_status(battle.lives, waves.wave, waves.wave_count, countdown, waves.waves_until_boss(), boss, battle.mana)
+	hud.set_status(battle.lives, waves.wave, waves.wave_count, countdown, waves.waves_until_boss(), boss, battle.mana,
+			waves.next_boss_name())
 	var full := battle.board.empty_tiles().is_empty()
 	hud.set_summon(battle.spawn_cost, not full and battle.mana >= battle.spawn_cost and not _ended, full)
 	battlefield_view.set_core_health(float(battle.lives) / 3.0)
 
 	if selected_tile >= 0 and battle.board.unit_at(selected_tile) == null:
 		selected_tile = -1
+	if drag_tile >= 0 and battle.board.unit_at(drag_tile) == null:
+		drag_tile = -1
 	var partners := merge_partner_tiles(selected_tile) if selected_tile >= 0 else PackedInt32Array()
+	var held := drag_tile if drag_tile >= 0 else selected_tile
+	var twins := merge_partner_tiles(held) if held >= 0 else PackedInt32Array()
 	for tile in CardBoard.tile_count():
 		var state := GridView.TileState.NORMAL
 		if tile == selected_tile:
 			state = GridView.TileState.SELECTED
-		elif partners.has(tile):
+		elif twins.has(tile):
 			state = GridView.TileState.VALID
 		grid_view.set_tile_state(_cell(tile), state)
 	for unit in battle.board.all_units():
 		var view := get_unit_view(unit.unit_id)
 		if view != null:
-			view.set_selected(unit.tile_index == selected_tile)
+			view.set_selected(unit.tile_index == selected_tile or unit.tile_index == drag_tile)
+			view.set_twin_highlight(twins.has(unit.tile_index))
 			view.sync(unit)
+			_sync_channel(unit, view)
 	if _selection_changed():
 		hud.show_unit(battle.board.unit_at(selected_tile) if selected_tile >= 0 else null, partners.size())
 
@@ -238,6 +281,7 @@ func _sync_all() -> void:
 			var distance := enemy.progress / battle.track_length * route.length
 			view.sync(enemy, route.sample(distance), route.direction_at(distance))
 	_sync_tile_marks()
+	_sync_boss_marks()
 	_sync_tethers()
 	_sync_hazards()
 
@@ -276,6 +320,7 @@ func _on_unit_added(unit: CardUnit) -> void:
 	var view := CardUnitView.new().setup(unit)
 	view.position = _tile_world(unit.tile_index)
 	unit_layer.add_child(view)
+	view.released.connect(_on_view_released)
 	view.play_summon()
 	_unit_views[unit.unit_id] = view
 	_pulse_tile(unit.tile_index, MenuTheme.faction_color(str(unit.card.get("faction", ""))))
@@ -284,14 +329,19 @@ func _on_unit_added(unit: CardUnit) -> void:
 func _on_unit_removed(unit: CardUnit) -> void:
 	var view := get_unit_view(unit.unit_id)
 	if view != null:
-		view.queue_free()
+		view.play_remove()
 	_unit_views.erase(unit.unit_id)
+	_last_target.erase(unit.unit_id)
+	if vfx != null:
+		vfx.stop_channel(unit.unit_id)
 
 
 func _on_units_merged(result: CardUnit, from_tile: int) -> void:
 	_beam(_tile_world(from_tile) + Vector3.UP, _tile_world(result.tile_index) + Vector3.UP, Color(1.0, 0.85, 0.4), 0.35, 0.12)
-	_pulse_tile(result.tile_index, Color(1.0, 0.85, 0.4))
-	_float_text(_tile_world(result.tile_index) + Vector3(0, 3.2, 0), "Rank %d" % result.merge_rank, Color(1.0, 0.88, 0.45))
+	vfx.merge_burst(_tile_world(result.tile_index), result.merge_rank)
+	var view := get_unit_view(result.unit_id)
+	if view != null:
+		view.play_merge_in()
 
 
 func _on_enemy_spawned(enemy: CardEnemy) -> void:
@@ -320,26 +370,125 @@ func _on_enemy_leaked(enemy: CardEnemy) -> void:
 
 
 func _on_unit_attacked(unit: CardUnit, target: CardEnemy, _damage: float, crit: bool) -> void:
+	_last_target[unit.unit_id] = target.enemy_id
 	var view := get_unit_view(unit.unit_id)
-	if view != null:
-		view.play_attack()
-	var enemy_view := _enemy_views.get(target.enemy_id) as CardEnemyView
-	if enemy_view == null:
+	var at: Variant = _enemy_chest(target.enemy_id)
+	if view != null and at is Vector3:
+		view.play_attack(at as Vector3, target.enemy_id, crit)
+
+
+## The attack pose reached its release: launch the unit's attack effect.
+func _on_view_released(view: CardUnitView) -> void:
+	var unit := battle.unit_by_id(view.unit_id)
+	if unit == null or view.look.get("channel", false):
 		return
-	var color := MenuTheme.faction_color(str(unit.card.get("faction", ""))).lightened(0.35)
-	_beam(_tile_world(unit.tile_index) + Vector3(0, 1.5, 0), enemy_view.position + Vector3(0, 0.8, 0),
-		Color(1.0, 0.95, 0.6) if crit else color, 0.1, 0.05 if not crit else 0.08)
+	var live: Variant = _enemy_chest(view.pending_target_id)
+	var to: Vector3 = live if live is Vector3 else view.pending_target
+	var extra := {"crit": view.pending_crit}
+	var kind := str(view.look.get("attack", "bolt"))
+	var target := _enemy_by_id(view.pending_target_id)
+	if target != null:
+		var chain: Array = []
+		if kind == "sun_lance":
+			for enemy in battle.enemies_behind(target, int(unit.param("pierce_targets", 1.0))):
+				var p: Variant = _enemy_chest(enemy.enemy_id)
+				if p is Vector3:
+					chain.append(p)
+		elif kind == "lightning_arc":
+			var next := battle.nearest_enemy_to(target.progress, 3.0, [target])
+			var p2: Variant = _enemy_chest(next.enemy_id) if next != null else null
+			if p2 is Vector3:
+				chain.append(p2)
+		extra["chain"] = chain
+	vfx.attack(kind, view.muzzle_position(), to, UnitLook.color(view.look, 3), extra)
 
 
-func _on_ability_fired(unit: CardUnit, ability_name: String, _detail: String) -> void:
+func _on_ability_fired(unit: CardUnit, ability_name: String, detail: String) -> void:
 	_pulse_tile(unit.tile_index, MenuTheme.faction_color(str(unit.card.get("faction", ""))).lightened(0.3))
 	_float_text(_tile_world(unit.tile_index) + Vector3(0, 3.3, 0), ability_name, Color(1.0, 0.95, 0.8))
+	var view := get_unit_view(unit.unit_id)
+	if view == null:
+		return
+	var ctx := ability_context(unit, view, detail)
+	view.play_cast(ctx.get("target"))
+	vfx.ability(str(view.look.get("ability", "pulse")), ctx)
+
+
+## Where an ability's effect goes, read from the event detail and the board.
+func ability_context(unit: CardUnit, view: CardUnitView, detail: String) -> Dictionary:
+	var ctx := {"from": view.muzzle_position(), "color": UnitLook.color(view.look, 3)}
+	var number := -1
+	var words := detail.split(" ", false)
+	if words.size() > 0 and words[words.size() - 1].is_valid_int():
+		number = int(words[words.size() - 1])
+	var target_id := int(_last_target.get(unit.unit_id, -1))
+	if detail.begins_with("mark ") or detail.begins_with("execute ") or detail.begins_with("pulled "):
+		target_id = number
+	ctx["execute"] = detail.begins_with("execute ")
+	var target: Variant = _enemy_chest(target_id)
+	if target == null:
+		var front := battle.front_enemy()
+		target = _enemy_chest(front.enemy_id) if front != null else null
+	if target is Vector3:
+		ctx["target"] = target
+		var near: Array = []
+		for enemy_view: CardEnemyView in _enemy_views.values():
+			if enemy_view.position.distance_to(target as Vector3) < 3.0 and near.size() < 4:
+				near.append(enemy_view.position + Vector3(0, 0.8, 0))
+		ctx["targets"] = near
+	if detail.contains("unit ") and number >= 0:
+		var ally := get_unit_view(number)
+		if ally != null:
+			ctx["ally"] = ally.position + Vector3(0, 1.3, 0)
+	var tiles: Array = []
+	if detail.begins_with("tiles"):
+		for tile in CardBoard.tile_count():
+			if detail.contains(str(tile)) and tile != unit.tile_index:
+				tiles.append(_tile_world(tile) + Vector3(0, 1.2, 0))
+	elif str(view.look.get("ability", "")) == "ward_shimmer":
+		for tile in CardBoard.tile_count():
+			if battle.board.ward_charges(tile) > 0:
+				tiles.append(_tile_world(tile) + Vector3(0, 1.2, 0))
+	ctx["tiles"] = tiles
+	return ctx
+
+
+func _enemy_by_id(enemy_id: int) -> CardEnemy:
+	for enemy in battle.enemies:
+		if enemy.enemy_id == enemy_id and enemy.alive:
+			return enemy
+	return null
+
+
+## The chest of an enemy's view, or null when it is gone.
+func _enemy_chest(enemy_id: int) -> Variant:
+	var enemy_view := _enemy_views.get(enemy_id) as CardEnemyView
+	if enemy_view == null or not is_instance_valid(enemy_view):
+		return null
+	return enemy_view.position + Vector3(0, 0.8, 0)
+
+
+## Keeps a channelling unit's beam on its current target.
+func _sync_channel(unit: CardUnit, view: CardUnitView) -> void:
+	if not view.look.get("channel", false):
+		return
+	var target: Variant = _enemy_chest(int(_last_target.get(unit.unit_id, -1)))
+	if view.anim.state != UnitAnimState.State.CHANNEL or target == null or not view.is_inside_tree():
+		vfx.stop_channel(unit.unit_id)
+		return
+	var power := 0.0
+	if unit.handler != null and unit.handler.has_method("ramp_multiplier"):
+		var top := maxf(unit.param("max_ramp_multiplier", 1.0) - 1.0, 0.001)
+		power = clampf((float(unit.handler.call("ramp_multiplier")) - 1.0) / top, 0.0, 1.0)
+	view.rig.face(target as Vector3)
+	vfx.channel(unit.unit_id, view.muzzle_position(), target as Vector3, UnitLook.color(view.look, 3), power)
 
 
 func _on_hazard_detonated(hazard: Dictionary) -> void:
 	for route in routes:
 		var at := route.sample(float(hazard["center"]) / battle.track_length * route.length)
 		_burst(at, float(hazard["radius"]) / battle.track_length * route.length, Color(1.0, 0.45, 0.15))
+		vfx.explosion(at, float(hazard["radius"]) / battle.track_length * route.length)
 	Sfx.play(&"splash")
 
 
@@ -349,12 +498,16 @@ func _end(victory: bool) -> void:
 	_ended = true
 	var detail := "Waves cleared: %d / %d" % [waves.wave if victory else maxi(waves.wave - 1, 0), waves.wave_count]
 	if profile != null:
-		profile.trophies = maxi(profile.trophies + (WIN_TROPHIES if victory else LOSS_TROPHIES), 0)
-		if victory:
-			profile.add_currency(WIN_GOLD, 0)
-		var chest := profile.grant_chest(ChestSystem.BRONZE) if victory else ""
+		var trophy_change := world.win_trophies() if victory else world.loss_trophies()
+		var gold := world.win_gold(stage) if victory else 0
+		if gold > 0:
+			profile.add_currency(gold, 0)
+		var unlocked := profile.add_trophies(trophy_change)
 		profile.changed.emit()
-		detail += "\nTrophies %+d%s" % [WIN_TROPHIES if victory else LOSS_TROPHIES, ("  ·  Gold +%d" % WIN_GOLD) if victory else ""]
+		detail += "\nTrophies %+d%s" % [trophy_change, ("  ·  Gold +%d" % gold) if victory else ""]
+		for reached in unlocked:
+			detail += "\nNew stage unlocked: %s" % str(reached.get("name", ""))
+		var chest := profile.grant_chest(ChestSystem.BRONZE) if victory else ""
 		if not chest.is_empty():
 			detail += "\n%s earned" % ChestSystem.chest_name(chest)
 	hud.show_result(victory, detail)
@@ -405,7 +558,58 @@ func _sync_tile_marks() -> void:
 		mark.rotation.y = battle.time * (0.8 if star else -0.4)
 
 
+## Golem Chief stuns (amber) and Gloom Weaver webs (violet) on tiles.
+func _sync_boss_marks() -> void:
+	for tile in CardBoard.tile_count():
+		var stunned := battle.board.is_tile_stunned(tile)
+		var webbed := battle.board.has_web(tile)
+		var mark := _boss_marks.get(tile) as MeshInstance3D
+		if not stunned and not webbed:
+			if mark != null:
+				mark.visible = false
+			continue
+		if mark == null:
+			mark = _ring_mesh(0.7, 12)
+			mark.name = "BossMark_%d" % tile
+			mark.position = _tile_world(tile) + Vector3(0, 0.06, 0)
+			fx_layer.add_child(mark)
+			_boss_marks[tile] = mark
+		mark.visible = true
+		var material := mark.material_override as StandardMaterial3D
+		material.albedo_color = Color(1.0, 0.6, 0.15, 0.95) if stunned else Color(0.55, 0.2, 0.85, 0.9)
+		mark.rotation.y = battle.time * (2.0 if stunned else 0.3)
+
+
+func _on_wave_started(wave: int, is_boss: bool) -> void:
+	if is_boss:
+		var boss_name := str(waves.boss_for_wave(wave).get("name", "Boss"))
+		hud.show_toast("Wave %d: %s approaches!" % [wave, boss_name])
+	else:
+		hud.show_toast("Wave %d" % wave)
+
+
+func _on_tiles_stunned(tiles: PackedInt32Array, _boss: CardEnemy) -> void:
+	for tile in tiles:
+		_pulse_tile(tile, Color(1.0, 0.6, 0.15))
+		_float_text(_tile_world(tile) + Vector3(0, 2.0, 0), "Stunned", Color(1.0, 0.7, 0.3))
+
+
+func _on_webs_spawned(tiles: PackedInt32Array, _boss: CardEnemy) -> void:
+	for tile in tiles:
+		_pulse_tile(tile, Color(0.55, 0.2, 0.85))
+
+
+func _on_boss_healed(boss: CardEnemy, amount: float) -> void:
+	var view := _enemy_views.get(boss.enemy_id) as Node3D
+	if view != null:
+		_float_text(view.global_position + Vector3(0, 2.6, 0), "+%d" % roundi(amount), Color(0.4, 1.0, 0.5))
+
+
 func _sync_tethers() -> void:
+	_tether_refresh -= get_process_delta_time()
+	if _tether_refresh > 0.0 and _tether_nodes.size() > 0:
+		return
+	_tether_refresh = 0.09
 	for node in _tether_nodes:
 		node.queue_free()
 	_tether_nodes.clear()
@@ -414,21 +618,36 @@ func _sync_tethers() -> void:
 		for i in range(1, tiles.size()):
 			var a := _tile_world(tiles[0]) + Vector3(0, 1.2, 0)
 			var b := _tile_world(tiles[i]) + Vector3(0, 1.2, 0)
-			_tether_nodes.append(_beam(a, b, Color(0.5, 0.9, 1.0), 0.0, 0.06))
+			_tether_nodes.append(vfx.lightning_line(a, b, Color(0.5, 0.9, 1.0)))
 
 
 func _sync_hazards() -> void:
-	for hazard: Dictionary in _hazard_nodes.keys():
-		if not battle.hazards.has(hazard):
-			for node: Node3D in _hazard_nodes[hazard]:
+	for i in range(_hazard_nodes.size() - 1, -1, -1):
+		var shown: Dictionary = _hazard_nodes[i][0]
+		var alive := false
+		for hazard in battle.hazards:
+			alive = alive or is_same(hazard, shown)
+		if not alive:
+			for node: Node3D in _hazard_nodes[i][1] as Array:
 				node.queue_free()
-			_hazard_nodes.erase(hazard)
+			_hazard_nodes.remove_at(i)
 	for hazard in battle.hazards:
-		if _hazard_nodes.has(hazard):
+		var known := false
+		for entry in _hazard_nodes:
+			known = known or is_same(entry[0], hazard)
+		if known:
 			continue
 		var nodes: Array = []
 		for route in routes:
 			var scale_factor := route.length / battle.track_length
+			if hazard["kind"] == &"crater" or hazard["kind"] == &"scorch":
+				var radius := float(hazard["radius"]) * scale_factor
+				var styled := vfx.crater_node(radius) if hazard["kind"] == &"crater" else vfx.scorch_node(radius)
+				styled.name = "Hazard_%s" % str(hazard["kind"])
+				styled.position = route.sample(float(hazard["center"]) * scale_factor) + Vector3(0, 0.12, 0)
+				fx_layer.add_child(styled)
+				nodes.append(styled)
+				continue
 			var disc := CylinderMesh.new()
 			disc.top_radius = float(hazard["radius"]) * scale_factor
 			disc.bottom_radius = disc.top_radius
@@ -445,7 +664,7 @@ func _sync_hazards() -> void:
 			node.position = route.sample(float(hazard["center"]) * scale_factor) + Vector3(0, 0.12, 0)
 			fx_layer.add_child(node)
 			nodes.append(node)
-		_hazard_nodes[hazard] = nodes
+		_hazard_nodes.append([hazard, nodes])
 
 
 # --- Small effects -------------------------------------------------------------
