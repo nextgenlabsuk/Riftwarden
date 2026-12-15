@@ -19,17 +19,17 @@ func _init(battlefield_name: String, objective: String) -> void:
 	name = "StatusPanel"
 	var column := VBoxContainer.new()
 	add_child(column)
-	var title := UiTheme.make_label(battlefield_name, UiTheme.FONT_TITLE)
+	var title := UiTheme.make_label(battlefield_name.to_upper(), UiTheme.FONT_TITLE, UiTheme.PARCHMENT)
 	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	column.add_child(title)
-	column.add_child(UiTheme.make_label("WAVE", UiTheme.FONT_SMALL, UiTheme.TEXT_DIM))
+	column.add_child(UiTheme.make_heading("Wave"))
 	_wave_label = UiTheme.make_label("", UiTheme.FONT_TITLE)
 	column.add_child(_wave_label)
 	_countdown_label = UiTheme.make_label("", UiTheme.FONT_SMALL, UiTheme.GOLD)
 	column.add_child(_countdown_label)
 	begin_button = Button.new()
 	begin_button.name = "BeginButton"
-	begin_button.text = "Begin wave now"
+	begin_button.text = "BEGIN WAVE NOW"
 	begin_button.custom_minimum_size = Vector2(0, 64)
 	begin_button.focus_mode = Control.FOCUS_NONE
 	begin_button.pressed.connect(func() -> void: begin_pressed.emit())
@@ -38,7 +38,7 @@ func _init(battlefield_name: String, objective: String) -> void:
 	_outcome_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_outcome_label.visible = false
 	column.add_child(_outcome_label)
-	column.add_child(UiTheme.make_label("RIFT CORE", UiTheme.FONT_SMALL, UiTheme.TEXT_DIM))
+	column.add_child(UiTheme.make_heading("Rift Core"))
 	_core_label = UiTheme.make_label("", UiTheme.FONT_BODY, UiTheme.ACCENT)
 	column.add_child(_core_label)
 	_core_bar = ProgressBar.new()
@@ -48,7 +48,7 @@ func _init(battlefield_name: String, objective: String) -> void:
 	_shield_label = UiTheme.make_label("", UiTheme.FONT_SMALL, UiTheme.GOLD)
 	_shield_label.visible = false
 	column.add_child(_shield_label)
-	column.add_child(UiTheme.make_label("OBJECTIVE", UiTheme.FONT_SMALL, UiTheme.TEXT_DIM))
+	column.add_child(UiTheme.make_heading("Objective"))
 	var objective_label := UiTheme.make_label(objective, UiTheme.FONT_SMALL)
 	objective_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	column.add_child(objective_label)

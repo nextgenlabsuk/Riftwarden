@@ -95,8 +95,15 @@ func refresh_selection() -> void:
 		PlacementFlow.Mode.CARD_SELECTED:
 			status = "DEPLOYING · tap a highlighted tile"
 		PlacementFlow.Mode.UNIT_SELECTED:
-			status = "ON THE FIELD"
-	info_panel.show_definition(_flow.get_focused_definition(), status)
+			status = "ON THE FIELD · tap a glowing tile to merge"
+	var rank := 1
+	if _flow.mode == PlacementFlow.Mode.UNIT_SELECTED:
+		var unit := _state.get_unit(_flow.selected_unit_id)
+		if unit != null:
+			rank = unit.tier
+			if _state.merge_partners(unit.unit_id).is_empty():
+				status = "ON THE FIELD"
+	info_panel.show_definition(_flow.get_focused_definition(), status, rank)
 	refresh_ability()
 
 

@@ -42,6 +42,14 @@ Rules (Stage 3, all in `src/simulation/`):
 - Breaches hit the temporary shield first, then Guard shields, then the Core.
 - Solara's "cleanse" is deferred to Stage 5, when enemies first get abilities that disable Wardens (KI-017).
 
+### Merging and ranks (added 15 Dec 2026, Luke's direction)
+
+- A card summons a **rank 1** Warden of that type on an empty tile.
+- Drag a Warden onto another Warden of the **same type and same rank**, or select one and tap the other, to merge them. Both leave; a Warden of the **next rank**, drawn at random from the deck, appears on the target tile, and the other tile is freed. Merging is free.
+- Each rank adds +25% damage (DamageCalculator.TIER_BONUS) and +10% attack speed (`BattleConfig.rank_attack_speed_bonus`). Abilities scale their damage with rank too. The highest rank is `BattleConfig.max_rank` (7).
+- When a Warden is selected, tiles holding a valid merge partner glow. Each Warden shows its rank on a medallion above it.
+- The random draw uses the battle's seeded RNG, so battles stay reproducible.
+
 ## 4. Resonance Formations (signature system)
 
 ### Rules

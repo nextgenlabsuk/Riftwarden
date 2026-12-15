@@ -17,6 +17,10 @@ enum Code {
 	ABILITY_NOT_READY,
 	NO_TARGET_IN_RANGE,
 	BATTLE_OVER,
+	MERGE_SAME_UNIT,
+	MERGE_DIFFERENT_WARDEN,
+	MERGE_DIFFERENT_RANK,
+	MAX_RANK,
 }
 
 
@@ -47,4 +51,12 @@ static func describe(code: int) -> String:
 			return "No enemies in range yet."
 		Code.BATTLE_OVER:
 			return "The battle is over."
+		Code.MERGE_SAME_UNIT:
+			return "Drag onto a different Warden to merge."
+		Code.MERGE_DIFFERENT_WARDEN:
+			return "Only two of the same Warden can merge."
+		Code.MERGE_DIFFERENT_RANK:
+			return "Merging needs two Wardens of the same rank."
+		Code.MAX_RANK:
+			return "That Warden is already at the highest rank."
 	return "Action not possible."

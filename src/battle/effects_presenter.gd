@@ -44,6 +44,7 @@ func setup(p_state: BattleState) -> void:
 	state.zone_strike.connect(_on_zone_strike)
 	state.core_shield_changed.connect(_on_shield_changed)
 	state.core_healed.connect(_on_core_healed)
+	state.wardens_merged.connect(_on_wardens_merged)
 	_build_shield()
 	_on_shield_changed(state.shield_total(), state.guard_capacity())
 
@@ -158,6 +159,15 @@ func _on_core_healed(_health: int, _amount: int) -> void:
 	var at := state.layout.rift_core_position + Vector3(0, 0.3, 0)
 	_expanding_ring(at, 3.0, HEAL_COLOR, BURST_SECONDS)
 	_beam(at, at + Vector3(0, 5.0, 0), HEAL_COLOR, 0.35)
+
+
+func _on_wardens_merged(result: WardenUnit, from_cell: Vector2i) -> void:
+	var gold := Color(1.0, 0.82, 0.35)
+	var to := result.position - Vector3(0, 0.9, 0)
+	var from := state.geometry.cell_to_world(from_cell) + Vector3(0, 0.4, 0)
+	_beam(from, to, gold, 0.15)
+	_expanding_ring(to, 1.6, gold, BURST_SECONDS)
+	_expanding_ring(to, 1.0, result.definition.affinity.color, BURST_SECONDS * 0.8)
 
 
 # --- Building blocks ---------------------------------------------------------
