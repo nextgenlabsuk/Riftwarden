@@ -98,12 +98,12 @@ func test_enemy_views_tint_by_status() -> void:
 
 func test_sound_hooks_exist_for_every_event() -> void:
 	for kind: AttackProfile.Kind in BattleController.ATTACK_SOUNDS:
-		assert_true(AudioService.has_event(BattleController.ATTACK_SOUNDS[kind]))
+		assert_true(Sfx.service().has_event(BattleController.ATTACK_SOUNDS[kind]))
 	for definition in Fixtures.registry().wardens:
-		assert_true(AudioService.has_event(&"ability_%s" % definition.id), "%s ability sound" % definition.id)
+		assert_true(Sfx.service().has_event(&"ability_%s" % definition.id), "%s ability sound" % definition.id)
 	for event: StringName in [&"summon", &"splash", &"thunder", &"kill", &"core_hit"]:
-		assert_true(AudioService.has_event(event), "%s sound" % event)
-	var before := AudioService.play_count()
+		assert_true(Sfx.service().has_event(event), "%s sound" % event)
+	var before := Sfx.service().play_count()
 	harness.battle.state.economy.add(500)
 	harness.battle.state.try_place(&"volt", Vector2i(1, 1))
-	assert_true(AudioService.play_count() > before, "summoning played a sound")
+	assert_true(Sfx.service().play_count() > before, "summoning played a sound")

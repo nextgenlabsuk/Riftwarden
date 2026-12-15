@@ -48,11 +48,11 @@ func _ready() -> void:
 	effects_presenter.setup(state)
 	state.projectile_fired.connect(func(p: Projectile) -> void: _on_unit_attacked(p.source_unit_id, p.source_definition.attack.kind))
 	state.instant_attack.connect(func(u: WardenUnit, kind: AttackProfile.Kind, _p: PackedVector3Array) -> void: _on_unit_attacked(u.unit_id, kind))
-	state.ability_used.connect(func(u: WardenUnit, _c: Vector3) -> void: AudioService.play(&"ability_%s" % u.definition.id))
-	state.splash.connect(func(_c: Vector3, _r: float, _d: WardenDefinition) -> void: AudioService.play(&"splash"))
-	state.zone_strike.connect(func(_z: GroundZone, _a: Vector3) -> void: AudioService.play(&"thunder"))
-	state.enemy_killed.connect(func(_e: EnemyUnit, _r: int) -> void: AudioService.play(&"kill"))
-	state.core_damaged.connect(func(_h: int, _a: int) -> void: AudioService.play(&"core_hit"))
+	state.ability_used.connect(func(u: WardenUnit, _c: Vector3) -> void: Sfx.play(&"ability_%s" % u.definition.id))
+	state.splash.connect(func(_c: Vector3, _r: float, _d: WardenDefinition) -> void: Sfx.play(&"splash"))
+	state.zone_strike.connect(func(_z: GroundZone, _a: Vector3) -> void: Sfx.play(&"thunder"))
+	state.enemy_killed.connect(func(_e: EnemyUnit, _r: int) -> void: Sfx.play(&"kill"))
+	state.core_damaged.connect(func(_h: int, _a: int) -> void: Sfx.play(&"core_hit"))
 
 	state.warden_placed.connect(_on_warden_placed)
 	state.warden_removed.connect(_on_warden_removed)
@@ -157,7 +157,7 @@ func _on_unit_attacked(unit_id: int, kind: AttackProfile.Kind) -> void:
 	var view: WardenView = _views.get(unit_id)
 	if view != null:
 		view.play_attack()
-	AudioService.play(ATTACK_SOUNDS.get(kind, &"bolt"))
+	Sfx.play(ATTACK_SOUNDS.get(kind, &"bolt"))
 
 
 func _on_warden_placed(unit: WardenUnit) -> void:
@@ -169,7 +169,7 @@ func _on_warden_placed(unit: WardenUnit) -> void:
 	pos.y = grid_view.surface_height()
 	view.position = pos
 	view.play_summon()
-	AudioService.play(&"summon")
+	Sfx.play(&"summon")
 	_views[unit.unit_id] = view
 	_refresh_tiles()
 

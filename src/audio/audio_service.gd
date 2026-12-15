@@ -1,3 +1,4 @@
+class_name SoundBank
 extends Node
 ## AudioService (autoload): plays short sound effects by event name.
 ##

@@ -20,6 +20,7 @@ var _attack: Label
 var _passive: Label
 var _charge_bar: ProgressBar
 var _charge_label: Label
+var _ability_name: String = ""
 
 
 func _init() -> void:
@@ -88,6 +89,7 @@ func show_definition(definition: WardenDefinition, status: String) -> void:
 	_passive.visible = definition.passive != null
 	if definition.passive != null:
 		_passive.text = "%s: %s" % [definition.passive.display_name, definition.passive.description]
+	_ability_name = definition.ability_name
 	_ability_title.text = "Ability: %s" % definition.ability_name
 	_ability_text.text = definition.ability_description
 	show_charge(-1.0, false)
@@ -108,7 +110,7 @@ func show_charge(fraction: float, ready: bool) -> void:
 	_charge_label.text = "ABILITY READY" if ready else "Charging · %d%%" % floori(fraction * 100.0)
 	_charge_label.add_theme_color_override("font_color", UiTheme.GOLD if ready else UiTheme.TEXT_DIM)
 	ability_button.disabled = not ready
-	ability_button.text = "Use %s" % _title.text if ready else "Charging…"
+	ability_button.text = "Use %s" % _ability_name if ready else "Charging…"
 
 
 func is_ability_button_shown() -> bool:

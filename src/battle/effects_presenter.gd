@@ -104,10 +104,10 @@ func _on_zone_started(zone: GroundZone) -> void:
 	edge.scale = Vector3(zone.radius, 1.0, zone.radius)
 	root.add_child(edge)
 	if zone.kind == AbilityDefinition.Kind.THUNDERSTORM:
-		var cloud := _mesh(_disc, _overlay("cloud", Color(0.12, 0.1, 0.16, 0.55)))
-		cloud.scale = Vector3(zone.radius * 1.1, 8.0, zone.radius * 1.1)
-		cloud.position = Vector3(0, 5.5, 0)
-		root.add_child(cloud)
+		# A second, inner ring marks the storm without hiding the board.
+		var inner := _mesh(_ring, _glow(color.lightened(0.3), 3.0))
+		inner.scale = Vector3(zone.radius * 0.55, 1.0, zone.radius * 0.55)
+		root.add_child(inner)
 	root.scale = Vector3(0.2, 1.0, 0.2)
 	root.create_tween().tween_property(root, "scale", Vector3.ONE, 0.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	_zones[zone.zone_id] = root

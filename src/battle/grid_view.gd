@@ -8,7 +8,7 @@ const TILE_THICKNESS: float = 0.12
 const OVERLAY_INSET: float = 0.9
 const FLASH_DURATION: float = 0.4
 
-const TILE_COLOR: Color = Color(0.55, 0.58, 0.64)
+const TILE_COLOR: Color = Color(1.0, 0.95, 0.9)
 const OVERLAY_COLORS: Dictionary = {
 	TileState.VALID: Color(0.35, 0.9, 0.95, 0.32),
 	TileState.HOVER: Color(1.0, 1.0, 1.0, 0.3),
@@ -43,7 +43,7 @@ func build(p_geometry: GridGeometry) -> void:
 	tile_mesh.size = Vector3(size, TILE_THICKNESS, size)
 	var overlay_mesh := PlaneMesh.new()
 	overlay_mesh.size = Vector2(size * OVERLAY_INSET, size * OVERLAY_INSET)
-	var tile_material := PlaceholderMaterials.make(TILE_COLOR)
+	var tile_material := WastelandMaterials.make(WastelandMaterials.Surface.RUST, TILE_COLOR, 0.42)
 
 	for cell in GridModel.all_cells():
 		var tile := MeshInstance3D.new()
