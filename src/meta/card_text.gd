@@ -85,3 +85,19 @@ static func _fill(template: String, values: Dictionary) -> String:
 		else:
 			out = out.replace("{%s}" % str(key), str(value))
 	return out
+
+
+const LORE_PATH := "res://data/cards/card_lore.json"
+static var _lore: Dictionary = {}
+
+
+## Short lore line for the inspector (data/cards/card_lore.json, a custom
+## addition), or "" when there is none.
+static func lore(card_id: String) -> String:
+	if _lore.is_empty():
+		var json := JSON.new()
+		if json.parse(FileAccess.get_file_as_string(LORE_PATH)) == OK and typeof(json.data) == TYPE_DICTIONARY:
+			_lore = (json.data as Dictionary).get("lore", {}) as Dictionary
+		if _lore.is_empty():
+			_lore = {"": ""}  # don't retry every call
+	return str(_lore.get(card_id, ""))

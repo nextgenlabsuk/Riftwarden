@@ -7,6 +7,8 @@ extends RefCounted
 var registry: CardRegistry
 ## Power level per card id for this match (1–5). Units read it when spawned.
 var power_levels: Dictionary = {}
+## Collection level per card id (CardProgression), fixed for the match.
+var card_levels: Dictionary = {}
 var _next_id: int = 1
 
 
@@ -32,7 +34,8 @@ func spawn_unit(card_id: String, tile_index: int, merge_rank: int = 1) -> CardUn
 	unit.tile_index = tile_index
 	unit.merge_rank = clampi(merge_rank, CardStats.MIN_RANK, CardStats.MAX_RANK)
 	unit.power_level = power_level_for(card_id)
-	unit.stats = CardStats.from_card(card, unit.merge_rank, unit.power_level)
+	unit.card_level = maxi(int(card_levels.get(card_id, CardStats.MIN_CARD_LEVEL)), CardStats.MIN_CARD_LEVEL)
+	unit.stats = CardStats.from_card(card, unit.merge_rank, unit.power_level, unit.card_level)
 	unit.ability = card.get("ability", {}) as Dictionary
 	unit.ability_params = unit.ability.get("params", {}) as Dictionary
 	unit.merge_bonus = unit.ability.get("merge_bonus", {}) as Dictionary

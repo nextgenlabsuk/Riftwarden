@@ -61,6 +61,8 @@ func _ready() -> void:
 	var seed_value := random_seed if random_seed != 0 else randi()
 	battle = CardBattle.new(registry, deck, seed_value)
 	battle.lane_count = maxi(layout.routes.size(), 1)
+	if profile != null:
+		battle.factory.card_levels = profile.card_levels_for(deck)
 	world = WorldData.load_default()
 	if stage_id.is_empty():
 		stage_id = str(profile.current_stage().get("id", "")) if profile != null else str(world.stages[0].get("id", ""))
@@ -368,6 +370,9 @@ func _end(victory: bool) -> void:
 		detail += "\nTrophies %+d%s" % [trophy_change, ("  ·  Gold +%d" % gold) if victory else ""]
 		for reached in unlocked:
 			detail += "\nNew stage unlocked: %s" % str(reached.get("name", ""))
+		var chest := profile.grant_chest(ChestSystem.BRONZE) if victory else ""
+		if not chest.is_empty():
+			detail += "\n%s earned" % ChestSystem.chest_name(chest)
 	hud.show_result(victory, detail)
 	finished.emit(victory)
 

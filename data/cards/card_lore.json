@@ -1,0 +1,25 @@
+{
+	"_note": "[Custom addition] Short original lore for the unit inspector. Not part of character_cards.json; ids must match it.",
+	"lore": {
+		"ig_tinkerer_pip": "The youngest mechanic in the Cogspire yards, Pip never walks past a loose bolt. A spin of the wrench and a neighbour's gears hum twice as fast.",
+		"ig_bellows_brute": "Once a foundry stoker, the Brute had the furnace built into his chest. Each swing feeds the fire until the vents roar open.",
+		"ig_coil_weaver": "She threads copper between towers the way spiders spin silk. Anything that crosses her lines gets a shock and a slower step.",
+		"ig_clockwork_sentinel": "Wound once a century, the Sentinel keeps a four-beat rhythm. On the fourth tick its pendulum blade lands with the weight of the hour.",
+		"ig_aether_dreadnought": "A walking siege engine that burns raw aether. Where its shells fall, the ground stays molten long after the noise fades.",
+		"vw_sporeling": "A puffball with opinions. Step too close and it bursts into a cloud that makes the bravest invader cough and stumble.",
+		"vw_bramble_hound": "Bred from briar and wolf, the hounds hunt in packs and never let a fleeing foe reach the gate.",
+		"vw_mycelium_sage": "The Sage listens to the roots beneath the island. Every root it wakes trickles a little more Mana back to the wardens above.",
+		"vw_thornback_pangolin": "Its shell is a quiver. Curled tight, it launches spikes that crack armour like dry bark.",
+		"vw_sylvan_archdruid": "The oldest voice in the Sporewood. Allies near the Archdruid grow bark-skin and, given time, grow into something greater.",
+		"ac_bellringer": "The Bellringer tolls the bronze bell of the drowned chapel. Those who hear it freeze mid-stride, unsure which way is forward.",
+		"ac_hex_scribe": "Every rune the Scribe writes is a wrong note. Marked enemies take more harm and lose the will to march.",
+		"ac_hollow_cantor": "The Cantor sings a single note that keeps building. When the chord is full, it shatters everything in the hall.",
+		"ac_rift_shepherd": "A keeper of the pockets between places. When the Shepherd is folded into another warden, it drags the nearest foe back into the dark.",
+		"ac_vespers_sovereign": "Ruler of the evening choir. She marks one soul at a time, and each one she claims makes her next verse sharper.",
+		"sf_censer_bearer": "The Bearer swings a censer of sunlit incense. Its smoke mends cracked armour and steadies tired hands.",
+		"sf_dawn_lancer": "Lancers train to strike in a single straight line, the way morning light crosses the plain. Nothing in the way is spared.",
+		"sf_aegis_warden": "A shield-bearer of the high citadel. Her golden wards turn aside the tricks of saboteurs before they can land.",
+		"sf_solar_cartographer": "She charts the sky's star-lines across the board. Wardens standing on a charted line merge into something brighter.",
+		"sf_dawnbringer_seraph": "When the Seraph opens its eyes, a beam of first light sweeps the track. The longer it stares, the hotter it burns."
+	}
+}

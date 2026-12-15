@@ -39,7 +39,8 @@ func test_profile_round_trips_through_json() -> void:
 	var loaded := PlayerProfile.load_or_create(registry, path)
 	assert_eq(loaded.trophies, 512)
 	assert_eq(loaded.gold, 77)
-	assert_eq(loaded.copies("ac_hex_scribe"), 4)
+	assert_eq(loaded.copies("ac_hex_scribe"), 3, "owned already, so all 3 are spare copies")
+	assert_eq(loaded.level("ac_hex_scribe"), 1)
 	assert_eq(loaded.deck, profile.deck)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 
@@ -96,29 +97,33 @@ func test_daily_quests_reset_on_a_new_day() -> void:
 	assert_eq(board.progress("w_merges"), 5, "weekly progress stays within the week")
 
 
-func test_shop_deals_chests_and_packs() -> void:
+func test_shop_deals_rotate_and_mix_cards_and_gold() -> void:
 	var shop := ShopCatalog.new(registry, profile)
 	var deals := shop.daily_deals(1765800000.0)
 	assert_eq(deals.size(), 4)
 	assert_eq(shop.daily_deals(1765800000.0 + 60.0), deals, "same deals all day")
+	var kinds := {}
 	var factions := {}
 	for deal in deals:
-		factions[registry.get_card(str(deal["card_id"]))["faction"]] = true
-	assert_eq(factions.size(), 4, "one per faction")
+		kinds[deal["kind"]] = int(kinds.get(deal["kind"], 0)) + 1
+		if deal["kind"] == "card":
+			factions[registry.get_card(str(deal["card_id"]))["faction"]] = true
+	assert_eq(int(kinds.get("gold", 0)), 1, "one gold deal")
+	assert_eq(factions.size(), 3, "card deals come from three factions")
+	assert_true(shop.daily_deals(1765800000.0 + 86400.0) != deals, "rotates the next day")
 	profile.gold = 100000
-	var copies := profile.copies(str(deals[0]["card_id"]))
-	assert_true(shop.buy_deal(deals[0]))
-	assert_eq(profile.copies(str(deals[0]["card_id"])), copies + 1)
-	assert_false(shop.buy_deal(deals[0]), "once a day")
-	profile.gems = 60
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 4
-	var won := shop.open_chest("wilds_pod", rng)
-	assert_eq(won.size(), 3)
-	for card_id in won:
-		assert_eq(registry.get_card(card_id)["faction"], "Verdant Wilds")
-	assert_eq(profile.gems, 0)
-	assert_eq(shop.open_chest("wilds_pod", rng).size(), 0, "no gems left")
+	profile.gems = 1000
+	for deal in deals:
+		if deal["kind"] == "card":
+			var card_id := str(deal["card_id"])
+			var before := profile.copies(card_id) + profile.level(card_id)
+			assert_true(shop.buy_deal(deal))
+			assert_eq(profile.copies(card_id) + profile.level(card_id), before + int(deal["copies"]))
+		else:
+			var gold := profile.gold
+			assert_true(shop.buy_deal(deal))
+			assert_eq(profile.gold, gold + int(deal["gold"]))
+		assert_false(shop.buy_deal(deal), "once a day")
 	profile.gems = 20
 	var gold := profile.gold
 	assert_true(shop.buy_pack("gold_small"))

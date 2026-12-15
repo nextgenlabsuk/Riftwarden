@@ -1,0 +1,27 @@
+{
+	"_note": "[Custom addition] Trophy Road milestone rewards. Stage unlocks are not listed here: the road draws them from the stage list (PlayerProfile.ARENAS). Reward kinds: gold, gems, card (card id + copies), chest (ChestSystem type).",
+	"milestones": [
+		{"id": "road_25", "trophies": 25, "reward": {"kind": "gold", "amount": 100}},
+		{"id": "road_50", "trophies": 50, "reward": {"kind": "chest", "chest": "bronze"}},
+		{"id": "road_100", "trophies": 100, "reward": {"kind": "card", "card": "vw_bramble_hound", "copies": 4}},
+		{"id": "road_150", "trophies": 150, "reward": {"kind": "gold", "amount": 250}},
+		{"id": "road_250", "trophies": 250, "reward": {"kind": "card", "card": "ig_clockwork_sentinel", "copies": 1}},
+		{"id": "road_300", "trophies": 300, "reward": {"kind": "chest", "chest": "gold"}},
+		{"id": "road_350", "trophies": 350, "reward": {"kind": "gems", "amount": 30}},
+		{"id": "road_450", "trophies": 450, "reward": {"kind": "card", "card": "vw_mycelium_sage", "copies": 1}},
+		{"id": "road_550", "trophies": 550, "reward": {"kind": "gold", "amount": 500}},
+		{"id": "road_650", "trophies": 650, "reward": {"kind": "chest", "chest": "faction_verdant_wilds"}},
+		{"id": "road_750", "trophies": 750, "reward": {"kind": "card", "card": "ac_hollow_cantor", "copies": 1}},
+		{"id": "road_850", "trophies": 850, "reward": {"kind": "gold", "amount": 800}},
+		{"id": "road_950", "trophies": 950, "reward": {"kind": "chest", "chest": "gold"}},
+		{"id": "road_1100", "trophies": 1100, "reward": {"kind": "card", "card": "sf_aegis_warden", "copies": 1}},
+		{"id": "road_1250", "trophies": 1250, "reward": {"kind": "gems", "amount": 60}},
+		{"id": "road_1400", "trophies": 1400, "reward": {"kind": "chest", "chest": "faction_abyssal_choir"}},
+		{"id": "road_1550", "trophies": 1550, "reward": {"kind": "gold", "amount": 1500}},
+		{"id": "road_1700", "trophies": 1700, "reward": {"kind": "card", "card": "ig_aether_dreadnought", "copies": 1}},
+		{"id": "road_2000", "trophies": 2000, "reward": {"kind": "chest", "chest": "faction_sunforged"}},
+		{"id": "road_2300", "trophies": 2300, "reward": {"kind": "gold", "amount": 2500}},
+		{"id": "road_2600", "trophies": 2600, "reward": {"kind": "chest", "chest": "faction_iron_gear"}},
+		{"id": "road_3200", "trophies": 3200, "reward": {"kind": "card", "card": "sf_dawnbringer_seraph", "copies": 1}}
+	]
+}
