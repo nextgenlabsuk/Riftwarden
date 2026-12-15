@@ -1,7 +1,8 @@
 class_name CardTile
 extends Control
-## A card in the collection, deck or shop: rarity border, faction portrait
-## placeholder with emblem and monogram, name and rarity strip.
+## A card in the collection, deck or shop: rarity border, the character's
+## portrait (CardPortraits; a monogram when none) over a faction backdrop with
+## its emblem, name and rarity strip.
 ## Legendary and Epic borders glow; locked cards are dimmed with a lock tag.
 
 signal pressed(card_id: String)
@@ -108,6 +109,11 @@ func _draw() -> void:
 		draw_rect(band, top.lerp(bottom, float(i) / steps))
 	var center := portrait.get_center() + Vector2(0, 6)
 	draw_circle(center, portrait.size.x * 0.32, Color(faction_color.lightened(0.3), 0.18))
+	var picture := CardPortraits.get_portrait(card_id)
+	if picture != null:
+		_draw_picture(picture, portrait)
+		_draw_after_portrait(font, rect, inner, portrait, rarity, rarity_color)
+		return
 	var monogram := _monogram(str(card.get("name", "")))
 	var mono_size := int(portrait.size.x * 0.3)
 	var mono_width := font.get_string_size(monogram, HORIZONTAL_ALIGNMENT_LEFT, -1, mono_size).x
@@ -116,6 +122,20 @@ func _draw() -> void:
 	draw_string(font, center + Vector2(-mono_width * 0.5, mono_size * 0.35), monogram,
 		HORIZONTAL_ALIGNMENT_LEFT, -1, mono_size, Color(1, 1, 1, 0.92))
 
+	_draw_after_portrait(font, rect, inner, portrait, rarity, rarity_color)
+
+
+## The character picture, scaled to fill the portrait's width and anchored
+## at the top (head and shoulders), cropped at the bottom.
+func _draw_picture(picture: Texture2D, portrait: Rect2) -> void:
+	var tex_size := picture.get_size()
+	var scale_factor := maxf(portrait.size.x / tex_size.x, portrait.size.y / tex_size.y)
+	var shown := portrait.size / scale_factor
+	var source := Rect2(Vector2((tex_size.x - shown.x) * 0.5, 0.0), shown)
+	draw_texture_rect_region(picture, portrait, source, Color(0.55, 0.55, 0.6, 1.0) if locked else Color.WHITE)
+
+
+func _draw_after_portrait(font: Font, rect: Rect2, inner: Rect2, portrait: Rect2, rarity: String, rarity_color: Color) -> void:
 	# Name and rarity strip (skipped on tiny tiles, where they can't fit).
 	if size.x < 90.0:
 		_draw_overlays(font, rect, inner, portrait)

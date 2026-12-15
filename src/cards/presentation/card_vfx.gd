@@ -88,9 +88,9 @@ func attack(kind: String, from: Vector3, to: Vector3, color: Color, extra: Dicti
 	var crit := bool(extra.get("crit", false))
 	match kind:
 		"wrench_toss":
-			_projectile(_wrench_node(), from, to, 0.32, 0.9, 14.0, func() -> void:
+			_projectile(_wrench_node(), from, to, 0.36, 1.1, 16.0, func() -> void:
 				_sparks(to, Color(1.0, 0.85, 0.4), 14, 3.0)
-				_flash(to, 0.35, Color(1.0, 0.9, 0.5), 0.15))
+				_flash(to, 0.35, Color(1.0, 0.9, 0.5), 0.15), "ricochet")
 		"steam_puff":
 			_cone(from, to, 0.5, Color(1.0, 0.6, 0.25, 0.55), 0.3, 10)
 		"lightning_arc":
@@ -115,9 +115,9 @@ func attack(kind: String, from: Vector3, to: Vector3, color: Color, extra: Dicti
 				_flash(p, 0.3, Color(1.0, 0.85, 0.35), 0.18)
 		"puffball":
 			var ball := _puffball_node()
-			_projectile(ball, from, to, 0.45, 1.3, 4.0, func() -> void:
+			_projectile(ball, from, to, 0.5, 1.6, 6.0, func() -> void:
 				_cloud(to, 0.9, Color(0.45, 0.9, 0.3), 1.1, 10)
-				_ring(to - Vector3(0, 0.6, 0), 0.9, Color(0.55, 1.0, 0.35), 0.35))
+				_ring(to - Vector3(0, 0.6, 0), 0.9, Color(0.55, 1.0, 0.35), 0.35), "ball")
 		"claw_swipe":
 			_claws(to, Color(0.95, 0.35, 0.35), 0.7)
 			_thorns(to, 6)
@@ -352,15 +352,27 @@ func _bolt(kind: String, from: Vector3, to: Vector3, color: Color, crit: bool, d
 	var speed := 0.22
 	var arc := 0.25
 	var spin := 0.0
+	var style := "magic"
 	var tint := color.lightened(0.2)
 	match kind:
 		"quill":
-			_child_mesh(node, _cone_mesh(0.05, 0.32), lit(Color(0.9, 0.85, 0.55), 0.2, 0.4), Vector3(PI / 2, 0, 0))
-			speed = 0.16
-			arc = 0.1
+			# The cone points along local Y, which "dart" aims along the velocity.
+			_child_mesh(node, _cone_mesh(0.05, 0.32), lit(Color(0.9, 0.85, 0.55), 0.2, 0.4), Vector3.ZERO)
+			speed = 0.2
+			arc = 0.45
+			style = "dart"
 		"leaf_bolt":
 			_child_mesh(node, dot_mesh(0.12), lit(Color(0.45, 0.85, 0.3), 0.0, 0.8), Vector3.ZERO, Vector3(1.0, 0.25, 1.8))
-			spin = 12.0
+			speed = 0.34
+			arc = 0.5
+			style = "flutter"
+		"spore_seed", "ember":
+			var seed_color := Color(0.75, 0.6, 0.35) if kind == "spore_seed" else Color(1.0, 0.55, 0.2)
+			_child_mesh(node, dot_mesh(0.1), lit(seed_color, 0.0, 0.9 if kind == "ember" else 0.2), Vector3.ZERO)
+			speed = 0.34
+			arc = 1.0
+			spin = 10.0
+			style = "ball"
 		"sound_ring", "sonic_wave":
 			var torus := TorusMesh.new()
 			torus.inner_radius = 0.16
@@ -368,6 +380,7 @@ func _bolt(kind: String, from: Vector3, to: Vector3, color: Color, crit: bool, d
 			_child_mesh(node, torus, additive(tint), Vector3(PI / 2, 0, 0))
 			arc = 0.0
 			speed = 0.26
+			style = ""
 		"rune_bolt", "sigil_bolt":
 			var box := BoxMesh.new()
 			box.size = Vector3(0.24, 0.24, 0.03)
@@ -376,12 +389,16 @@ func _bolt(kind: String, from: Vector3, to: Vector3, color: Color, crit: bool, d
 		"void_orb":
 			_child_mesh(node, dot_mesh(0.14), lit(Color(0.1, 0.05, 0.15), 0.0), Vector3.ZERO)
 			_child_mesh(node, dot_mesh(0.2), additive(Color(color, 0.5)), Vector3.ZERO)
-			speed = 0.3
+			speed = 0.42
+			arc = 1.1
+			spin = 5.0
+			style = "ball"
 		"star_dart":
 			var prism := PrismMesh.new()
 			prism.size = Vector3(0.22, 0.22, 0.05)
 			_child_mesh(node, prism, additive(Color(1.0, 0.92, 0.55)), Vector3.ZERO)
 			spin = 14.0
+			style = ""
 		_:
 			_child_mesh(node, dot_mesh(0.12), additive(tint), Vector3.ZERO)
 	_trail(node, tint)
@@ -397,29 +414,106 @@ func _bolt(kind: String, from: Vector3, to: Vector3, color: Color, crit: bool, d
 		wait.tween_interval(delay)
 		wait.tween_callback(func() -> void:
 			node.visible = true
-			_launch(node, from, to, speed, arc, spin, on_arrive))
+			_launch(node, from, to, speed, arc, spin, on_arrive, style))
 	else:
-		_projectile(node, from, to, speed, arc, spin, on_arrive)
+		_projectile(node, from, to, speed, arc, spin, on_arrive, style)
 
 
-func _projectile(node: Node3D, from: Vector3, to: Vector3, duration: float, arc: float, spin: float, on_arrive: Callable) -> void:
+func _projectile(node: Node3D, from: Vector3, to: Vector3, duration: float, arc: float, spin: float, on_arrive: Callable,
+		style: String = "") -> void:
 	add_child(node)
 	node.position = from
-	_launch(node, from, to, duration, arc, spin, on_arrive)
+	_launch(node, from, to, duration, arc, spin, on_arrive, style)
 
 
-func _launch(node: Node3D, from: Vector3, to: Vector3, duration: float, arc: float, spin: float, on_arrive: Callable) -> void:
+## Flies node from -> to in a ballistic arc (constant horizontal speed under
+## gravity; arc is the apex height above the straight line), then calls
+## on_arrive. Styles add motion on top:
+##   ball      tumbles about its flight axis, stretches with speed, squashes on
+##             impact and bounces twice along the ground before fading.
+##   ricochet  spins end over end and glances off the target, up and away.
+##   dart      points along its velocity the whole way (nose dips as it falls).
+##   flutter   sways side to side and rocks, like a leaf.
+##   magic     curves out to one side and homes back in.
+func _launch(node: Node3D, from: Vector3, to: Vector3, duration: float, arc: float, spin: float, on_arrive: Callable,
+		style: String = "") -> void:
 	var dir := to - from
 	if Vector2(dir.x, dir.z).length() > 0.01:
 		node.rotation.y = atan2(dir.x, dir.z)
-	var tween := node.create_tween()
-	tween.tween_method(func(t: float) -> void:
-		node.position = from.lerp(to, t) + Vector3(0, 4.0 * arc * t * (1.0 - t), 0)
-		if spin != 0.0:
-			node.rotation.x = t * spin, 0.0, 1.0, duration)
-	tween.tween_callback(func() -> void:
+	var flat := Vector3(dir.x, 0, dir.z).normalized() if Vector2(dir.x, dir.z).length() > 0.01 else Vector3.FORWARD
+	var side := flat.cross(Vector3.UP).normalized() * (1.0 if _rng.randf() < 0.5 else -1.0)
+	var base_scale := node.scale
+	var previous := [from]
+	var fly := func(t: float) -> void:
+		var p := ProjectileMotion.point(from, to, arc, t)
+		match style:
+			"flutter":
+				p += side * sin(t * TAU * 1.5) * 0.25 * (1.0 - t)
+				node.rotation.z = sin(t * TAU * 1.5) * 0.7
+			"magic":
+				p += side * sin(PI * t) * minf(dir.length() * 0.18, 1.2)
+		var velocity := p - (previous[0] as Vector3)
+		previous[0] = p
+		node.position = p
+		match style:
+			"dart", "magic":
+				if velocity.length() > 0.0001:
+					node.look_at(p + velocity, Vector3.UP if absf(velocity.normalized().y) < 0.98 else Vector3.RIGHT)
+					node.rotate_object_local(Vector3.RIGHT, -PI / 2)
+			"ball":
+				node.rotation.x = t * spin
+				var stretch := clampf(velocity.length() / maxf(dir.length() * 0.05, 0.001), 1.0, 1.35)
+				node.scale = base_scale * Vector3(1.0 / sqrt(stretch), stretch, 1.0 / sqrt(stretch))
+			_:
+				if spin != 0.0:
+					node.rotation.x = t * spin
+	var land := func() -> void:
 		on_arrive.call()
-		node.queue_free())
+		match style:
+			"ball":
+				_bounce_away(node, to, flat, base_scale)
+			"ricochet":
+				_ricochet(node, to, flat, side, spin)
+			_:
+				node.queue_free()
+	var tween := node.create_tween()
+	tween.tween_method(fly, 0.0, 1.0, duration)
+	tween.tween_callback(land)
+
+
+## After a ball hits: squash, drop to the ground and bounce twice, each hop
+## lower and shorter (restitution ~0.45), then shrink away.
+func _bounce_away(node: Node3D, at: Vector3, flat: Vector3, base_scale: Vector3) -> void:
+	var ground := at - Vector3(0, 0.75, 0)
+	var hops: Array[Vector3] = [ground + flat * 0.5, ground + flat * 0.85, ground + flat * 1.0]
+	var heights: Array[float] = [0.0, 0.35, 0.15]
+	var tween := node.create_tween()
+	tween.tween_property(node, "scale", base_scale * Vector3(1.35, 0.6, 1.35), 0.05)
+	tween.tween_property(node, "scale", base_scale, 0.08)
+	var start := at
+	for i in hops.size():
+		var a := start
+		var b := hops[i]
+		var h := heights[i]
+		tween.tween_method(func(t: float) -> void: node.position = ProjectileMotion.point(a, b, h, t), 0.0, 1.0, 0.12 + h * 0.3)
+		tween.tween_property(node, "scale", base_scale * Vector3(1.25, 0.7, 1.25), 0.04)
+		tween.tween_property(node, "scale", base_scale, 0.05)
+		start = b
+	tween.tween_property(node, "scale", Vector3.ONE * 0.01, 0.18)
+	tween.tween_callback(node.queue_free)
+
+
+## A thrown tool glances off the target: up, back and to one side, spinning,
+## then falls out of sight.
+func _ricochet(node: Node3D, at: Vector3, flat: Vector3, side: Vector3, spin: float) -> void:
+	var land := at - flat * 0.6 + side * 0.9 - Vector3(0, 0.75, 0)
+	var fly := func(t: float) -> void:
+		node.position = ProjectileMotion.point(at, land, 0.9, t)
+		node.rotation.x = spin * (1.0 + t * 0.6)
+	var tween := node.create_tween()
+	tween.tween_method(fly, 0.0, 1.0, 0.32)
+	tween.tween_property(node, "scale", Vector3.ONE * 0.01, 0.12)
+	tween.tween_callback(node.queue_free)
 
 
 func _wrench_node(scale_factor: float = 1.0) -> Node3D:
@@ -460,7 +554,7 @@ func _shell(from: Vector3, to: Vector3, delay: float) -> void:
 	wait.tween_interval(maxf(delay, 0.001))
 	wait.tween_callback(func() -> void:
 		node.visible = true
-		_launch(node, from, ground, 0.42, 1.4, 0.0, func() -> void: _explosion(ground, 0.55)))
+		_launch(node, from, ground, 0.5, 2.2, 6.0, func() -> void: _explosion(ground, 0.55), "dart"))
 
 
 func _explosion(at: Vector3, radius: float) -> void:
