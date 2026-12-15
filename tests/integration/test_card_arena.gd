@@ -315,3 +315,31 @@ func test_thrown_balls_bounce_before_they_vanish() -> void:
 	assert_true(is_instance_valid(ball), "still bouncing after the hit")
 	await get_tree().create_timer(1.0).timeout
 	assert_false(is_instance_valid(ball), "then it is gone")
+
+
+func test_painted_units_show_directional_sprites() -> void:
+	var painted := arena.battle.add_unit("ig_tinkerer_pip", 7)
+	var plain := arena.battle.add_unit("sf_dawn_lancer", 8)
+	await wait_frames(2)
+	var view := arena.get_unit_view(painted.unit_id)
+	assert_not_null(view.sprite, "painted art is used")
+	assert_false(view.rig.visible, "the procedural figure is hidden")
+	assert_eq(view.sprite.view, "down", "faces the camera at rest")
+	assert_null(arena.get_unit_view(plain.unit_id).sprite, "units without art keep their figure")
+	assert_true(arena.get_unit_view(plain.unit_id).rig.visible)
+	while view.anim.state == UnitAnimState.State.SPAWN:
+		await wait_frames(1)
+	# Attack something behind the unit (up the board): it turns to its back view.
+	assert_has(await _views_while_attacking(view, Vector3(0, 1, -6)), "up")
+	assert_has(await _views_while_attacking(view, Vector3(6, 1, 0)), "right")
+	assert_has(await _views_while_attacking(view, Vector3(-6, 1, 0)), "left")
+
+
+func _views_while_attacking(view: CardUnitView, offset: Vector3) -> Array[String]:
+	var seen: Array[String] = []
+	view.play_attack(view.global_position + offset)
+	for i in 30:
+		await wait_frames(1)
+		if not seen.has(view.sprite.view):
+			seen.append(view.sprite.view)
+	return seen

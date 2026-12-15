@@ -69,15 +69,43 @@ Re-render after changing a figure (needs a display, not `--headless`):
 
 Painted units come from an image generator using the prompts in the art style
 guide (Claude Doc "Riftwarden unit art: style guide, prompts and Godot sprite
-pipeline"). To bring them in:
+pipeline"). Each unit has its own folder, keyed by its card id:
 
-1. Save each painting as `assets/units/source/<card_id>.png` (or jpg/webp):
-   facing right, three-quarter view, whole body, flat background (pure green
-   #00FF00 is best; green characters stay solid because the key uses "green
-   excess", not plain colour distance).
-2. Run `godot --headless --path . -s res://tools/import_unit_art.gd`
-   (`-- --only=<card_id>` for one).
-3. You get `assets/units/<card_id>.png` (512 master) and `<card_id>_256.png`:
-   transparent, centred, 360 px tall in the master, feet on y = 448 (224 at 256).
-4. Load with `UnitArt.texture(card_id)`; `UnitArt.feet_offset(size)` puts a
-   Sprite2D's origin at the feet. Missing art returns null (procedural fallback).
+    assets/units/<faction>/<card_id>/<card_id>_{up,down,left,right}.png
+    assets/units/<faction>/<card_id>/<card_id>_portrait.png
+
+Faction folders: `iron_gear`, `verdant_wilds`, `abyssal_choir`, `sunforged`.
+Every view is a 512 x 512 transparent PNG, about 360 px tall, with the feet
+centred on x = 256 and the lowest pixel on y = 448. All four views of a unit
+share one scale factor.
+
+### From a turnaround sheet (2 x 2 per unit)
+
+    python3 tools/slice_unit_sheet.py SHEET --region x0,y0,x1,y1 --id <card_id> \
+        [--layout "up,down;left,right"]
+
+`--layout` names the view in each cell, row by row. Check which way the side
+views really face: the first sheet had the Sporeling's sides the other way
+round (`"up,down;right,left"`). The tool keys the green out (green excess, so
+green characters and glows stay solid), despills the edges, checks nothing
+touches the cell edge, and prints a JSON report. Then run
+`godot --headless --path . --import`.
+
+### From single paintings
+
+Save `assets/units/source/<card_id>_<view>.png` (no suffix means `right`) on
+flat green and run `godot --headless --path . -s res://tools/import_unit_art.gd`.
+
+### In the game
+
+- `UnitArt.has_art(id)` is true only when all four views exist. Then
+  `CardUnitView` adds a `UnitSprite` (a billboard `Sprite3D`) and hides the
+  procedural rig. The rig keeps running unseen, so facing, attack timing and
+  projectile muzzles are unchanged.
+- `UnitSprite.animate()` picks the view from the unit's facing relative to the
+  camera (`UnitArt.view_for_yaw`) and adds idle bob, wind-up, strike lunge,
+  cast glow and jam shake from the existing `UnitAnimState`.
+- `CardPortraits` prefers `<card_id>_portrait.png` on cards.
+- Units without art keep their procedural figure.
+
+Integrated so far: `ig_tinkerer_pip`, `vw_sporeling`, `ac_bellringer`.
