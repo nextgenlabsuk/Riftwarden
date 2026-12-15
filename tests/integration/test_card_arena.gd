@@ -253,3 +253,32 @@ func test_enemies_get_a_figure_for_their_kind() -> void:
 	assert_eq(CardEnemyView.figure_family("golem_chief", "boss"), "construct")
 	assert_eq(CardEnemyView.figure_family("gloom_weaver", "boss"), "weaver")
 	assert_eq(CardEnemyView.figure_family("great_corruptor", "boss"), "shade")
+
+
+func test_summon_button_pulses_only_when_a_summon_is_possible() -> void:
+	var button := arena.hud.summon_button
+	arena._sync_all()
+	assert_true(button.available)
+	assert_true(button.is_pulsing(), "breathing pulse while Mana covers the cost")
+	assert_true((button.find_child("SummonSparks", true, false) as CPUParticles2D).emitting)
+	arena.battle.mana = 0.0
+	arena._sync_all()
+	assert_false(button.available)
+	assert_false(button.is_pulsing(), "still when it can't summon")
+	assert_eq(button.scale, Vector2.ONE)
+	assert_false((button.find_child("SummonSparks", true, false) as CPUParticles2D).emitting)
+	assert_false(button.disabled, "still pressable, so the arena can say why")
+	button.button_down.emit()
+	await wait_frames(10)
+	assert_true(button.press_depth > 0.5, "the face pushes in")
+	button.button_up.emit()
+
+
+func test_missing_skins_fall_back_to_drawn_styles() -> void:
+	var fallback := CardArenaHud.pill_style()
+	assert_false(ArenaSkin.has("not_a_real_skin"))
+	assert_true(ArenaSkin.style("not_a_real_skin", fallback) == fallback)
+	assert_null(ArenaSkin.texture("not_a_real_skin"))
+	for skin: String in ArenaSkin.FILES:
+		var style := ArenaSkin.style(skin, fallback)
+		assert_true(style == fallback or style is StyleBoxTexture, skin)

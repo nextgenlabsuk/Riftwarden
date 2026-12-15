@@ -116,7 +116,7 @@ func _build_top_left() -> void:
 	_top_left.add_child(avatar)
 	var trophies := PanelContainer.new()
 	trophies.name = "TrophyPill"
-	trophies.add_theme_stylebox_override("panel", pill_style())
+	trophies.add_theme_stylebox_override("panel", ArenaSkin.style("hud_pill", pill_style()))
 	trophies.position = Vector2(84, 6)
 	trophies.custom_minimum_size = Vector2(122, 34)
 	_top_left.add_child(trophies)
@@ -143,7 +143,7 @@ func _build_banner() -> void:
 	style.content_margin_right = 12
 	style.content_margin_top = 6
 	style.content_margin_bottom = 8
-	_banner.add_theme_stylebox_override("panel", style)
+	_banner.add_theme_stylebox_override("panel", ArenaSkin.style("hud_banner", style))
 	_frame.add_child(_banner)
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 3)
@@ -170,11 +170,11 @@ func _build_banner() -> void:
 	bar_bg.border_color = Color(0.2, 0.05, 0.03)
 	bar_bg.set_border_width_all(2)
 	bar_bg.set_corner_radius_all(8)
-	_boss_bar.add_theme_stylebox_override("background", bar_bg)
+	_boss_bar.add_theme_stylebox_override("background", ArenaSkin.style("hud_bar_bg", bar_bg))
 	var fill := StyleBoxFlat.new()
 	fill.bg_color = Color(0.95, 0.25, 0.2)
 	fill.set_corner_radius_all(8)
-	_boss_bar.add_theme_stylebox_override("fill", fill)
+	_boss_bar.add_theme_stylebox_override("fill", ArenaSkin.style("hud_bar_fill", fill))
 	bar_holder.add_child(_boss_bar)
 	_boss_bar.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_boss_bar.offset_top = 3
@@ -222,7 +222,7 @@ func _build_top_right() -> void:
 	_frame.add_child(_top_right)
 	var gold := PanelContainer.new()
 	gold.name = "GoldPill"
-	gold.add_theme_stylebox_override("panel", pill_style())
+	gold.add_theme_stylebox_override("panel", ArenaSkin.style("hud_pill", pill_style()))
 	gold.custom_minimum_size = Vector2(150, 40)
 	_top_right.add_child(gold)
 	var row := HBoxContainer.new()
@@ -265,7 +265,7 @@ func _build_info() -> void:
 func _build_mana() -> void:
 	_mana_pill = PanelContainer.new()
 	_mana_pill.name = "ManaPill"
-	_mana_pill.add_theme_stylebox_override("panel", pill_style(PILL_BG, Color(0.4, 0.75, 0.95), 22))
+	_mana_pill.add_theme_stylebox_override("panel", ArenaSkin.style("mana_pill", pill_style(PILL_BG, Color(0.4, 0.75, 0.95), 22)))
 	_frame.add_child(_mana_pill)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)

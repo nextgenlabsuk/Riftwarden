@@ -15,9 +15,19 @@ func _init() -> void:
 
 
 func _draw() -> void:
+	var full := ArenaSkin.texture("heart_full")
+	var empty := ArenaSkin.texture("heart_empty")
 	for i in max_lives:
 		var center := Vector2(22 + i * 48, 22)
+		var skin := full if i < lives else empty
+		if skin != null:
+			draw_texture_rect(skin, Rect2(center - Vector2(20, 20), Vector2(40, 40)), false)
+			continue
+		# Drawn fallback: an outlined heart with a small shine.
+		_heart(center + Vector2(0, 2), 19.0, Color(0.35, 0.05, 0.08))
 		_heart(center, 17.0, Color(1.0, 0.3, 0.38) if i < lives else Color(0.3, 0.26, 0.28))
+		if i < lives:
+			draw_circle(center + Vector2(-6, -5), 3.5, Color(1, 1, 1, 0.7))
 
 
 func _heart(c: Vector2, r: float, color: Color) -> void:
