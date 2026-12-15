@@ -10,8 +10,13 @@ extends Node3D
 
 signal released(view: CardUnitView)
 
-const BADGE_HEIGHT := 2.85
+const BADGE_HEIGHT := 2.6
+## The rank badge floats at the figure's upper right, clear of its face.
+const BADGE_OFFSET := Vector2(0.95, -0.7)  # x, z
 const MODEL_SCALE := 1.55
+## The figure leans back toward the camera so faces read from the arena's
+## high view (radians about X).
+const MODEL_TILT := -0.32
 
 var unit_id: int = 0
 var card_id: String = ""
@@ -60,6 +65,7 @@ func _ready() -> void:
 	_model = Node3D.new()
 	_model.name = "Model"
 	_model.scale = Vector3.ONE * MODEL_SCALE
+	_model.rotation.x = MODEL_TILT
 	add_child(_model)
 	rig = UnitRig.new(look)
 	_model.add_child(rig)
@@ -93,7 +99,7 @@ func _ready() -> void:
 	add_child(_shield)
 
 	_badge = RankBadge.new(rank)
-	_badge.position.y = BADGE_HEIGHT
+	_badge.position = Vector3(BADGE_OFFSET.x, BADGE_HEIGHT, BADGE_OFFSET.y)
 	add_child(_badge)
 
 

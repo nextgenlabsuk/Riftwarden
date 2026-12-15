@@ -282,3 +282,18 @@ func test_missing_skins_fall_back_to_drawn_styles() -> void:
 	for skin: String in ArenaSkin.FILES:
 		var style := ArenaSkin.style(skin, fallback)
 		assert_true(style == fallback or style is StyleBoxTexture, skin)
+
+
+func test_units_have_the_cartoon_look() -> void:
+	var unit := arena.battle.add_unit("ac_hex_scribe", 6)
+	await wait_frames(1)
+	var rig := arena.get_unit_view(unit.unit_id).rig
+	var head := rig.find_child("Head", true, false) as Node3D
+	assert_almost_eq(head.scale.x, UnitRig.HEAD_SCALE, 0.001, "chibi head")
+	var outlined := 0
+	for node in rig.find_children("*", "MeshInstance3D", true, false):
+		var material := (node as MeshInstance3D).material_override as StandardMaterial3D
+		if material != null and material.next_pass == UnitRig.outline_material():
+			outlined += 1
+			assert_eq(material.diffuse_mode, BaseMaterial3D.DIFFUSE_TOON)
+	assert_true(outlined >= 5, "solid parts are toon shaded and outlined (%d)" % outlined)

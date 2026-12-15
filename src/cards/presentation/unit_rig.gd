@@ -11,6 +11,19 @@ extends Node3D
 ## its target while attacking.
 
 const S := UnitAnimState.State
+## Chibi proportions: heads are scaled up and lifted after each figure is
+## built, so every card gets the big-headed look.
+const HEAD_SCALE: float = 1.3
+const HEAD_LIFT: float = 0.08
+## The whole figure is drawn a bit bigger so units fill their tiles.
+const FIGURE_SCALE: float = 1.15
+## Thick dark outline drawn as an inverted hull (metres of growth).
+const OUTLINE_WIDTH: float = 0.028
+const OUTLINE_COLOR: Color = Color(0.09, 0.06, 0.05)
+## Colours are pushed a little brighter and more saturated for a toy look.
+const SATURATION_BOOST: float = 1.18
+
+static var _outline: StandardMaterial3D
 
 var look: Dictionary = {}
 var figure: String = "generic"
@@ -55,6 +68,9 @@ func _ready() -> void:
 		call(builder, body)
 	else:
 		_build_generic(body)
+	_chibi_head()
+	_stylise(self)
+	scale = Vector3.ONE * FIGURE_SCALE
 	_breath()
 
 
@@ -254,6 +270,51 @@ func _apply(part: String, channel: String, value: float) -> void:
 		"s": node.scale *= 1.0 + value
 
 
+# --- Cartoon style -----------------------------------------------------------------
+
+func _chibi_head() -> void:
+	var head := _parts.get("head") as Node3D
+	if head == null:
+		return
+	head.scale = Vector3.ONE * HEAD_SCALE
+	head.position.y += HEAD_LIFT
+	_rest["head"] = head.transform
+
+
+## Toon shading, a rim light, brighter colours and a dark outline on every
+## solid part of the figure.
+func _stylise(node: Node) -> void:
+	for child in node.get_children():
+		_stylise(child)
+	var mesh := node as MeshInstance3D
+	if mesh == null:
+		return
+	var material := mesh.material_override as StandardMaterial3D
+	if material == null or material.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED:
+		return
+	material.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON
+	material.specular_mode = BaseMaterial3D.SPECULAR_TOON
+	material.rim_enabled = true
+	material.rim = 0.35
+	material.rim_tint = 0.6
+	material.metallic = minf(material.metallic, 0.35)
+	var c := material.albedo_color
+	material.albedo_color = Color.from_hsv(c.h, clampf(c.s * SATURATION_BOOST, 0.0, 1.0), clampf(c.v * 1.06, 0.0, 1.0), c.a)
+	if material.next_pass == null:
+		material.next_pass = outline_material()
+
+
+static func outline_material() -> StandardMaterial3D:
+	if _outline == null:
+		_outline = StandardMaterial3D.new()
+		_outline.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_outline.albedo_color = OUTLINE_COLOR
+		_outline.cull_mode = BaseMaterial3D.CULL_FRONT
+		_outline.grow = true
+		_outline.grow_amount = OUTLINE_WIDTH
+	return _outline
+
+
 # --- Building blocks -------------------------------------------------------------
 
 func _pivot(part: String, at: Vector3, parent: Node3D) -> Node3D:
@@ -337,8 +398,8 @@ func _head(radius: float, at: Vector3, color: Color, parent: Node3D, eye_color: 
 	var shine := _mat(Color(1, 1, 1), 0.0, 0.2)
 	for side: float in [-1.0, 1.0]:
 		var at_eye := Vector3(side * radius * 0.38, radius * 0.08, radius * 0.86)
-		_sphere(radius * 0.17, at_eye, eye, head, Vector3(1.0, 1.25, 0.6))
-		_sphere(radius * 0.06, at_eye + Vector3(radius * 0.05, radius * 0.08, radius * 0.09), shine, head)
+		_sphere(radius * 0.21, at_eye, eye, head, Vector3(1.0, 1.3, 0.6))
+		_sphere(radius * 0.08, at_eye + Vector3(radius * 0.06, radius * 0.1, radius * 0.1), shine, head)
 	return head
 
 
