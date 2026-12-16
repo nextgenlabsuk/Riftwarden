@@ -151,6 +151,10 @@ func set_music(on: bool, volume: float) -> void:
 	if _music == null or _music.stream == null:
 		return
 	var target := music_target_db()
+	# The silent driver (tests, headless tools) never plays the song: its mixer
+	# would still hold the stream at exit and Godot reports it as a leak.
+	if AudioServer.get_driver_name() == "Dummy" or DisplayServer.get_name() == "headless":
+		return
 	if _music_tween != null:
 		_music_tween.kill()
 	if music_on and music_volume > 0.0:
