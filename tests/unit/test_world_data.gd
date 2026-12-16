@@ -33,8 +33,8 @@ func test_shipped_world_file_is_valid() -> void:
 	assert_eq(world.game_title, "Aetheria: Clash of Factions")
 	assert_eq(world.factions.size(), 4)
 	assert_eq(world.stages.size(), 5)
-	assert_eq(world.enemies_of_tier("minion").size(), 4)
-	assert_eq(world.enemies_of_tier("miniboss").size(), 4)
+	assert_eq(world.enemies_of_tier("minion").size(), 8, "4 roster minions + 4 Stage 1 spec enemies")
+	assert_eq(world.enemies_of_tier("miniboss").size(), 5, "4 roster minibosses + Rust Juggernaut")
 	assert_eq(world.boss_ids().size(), 4)
 
 
@@ -88,10 +88,10 @@ func test_waves_have_bosses_on_15_and_30_and_minibosses_on_rotation() -> void:
 
 
 func test_wave_plans_are_deterministic_and_respect_from_wave() -> void:
-	var runner := CardWaveRunner.new(battle, world, "shattered_crossing")
+	var runner := CardWaveRunner.new(battle, world, "cogspire_foundries")
 	assert_eq(runner.plan(9), runner.plan(9))
 	for entry in runner.plan(1):
-		assert_true(["clockwork_scrapper", "spore_goblin"].has(str(entry["enemy"])), "wave 1 has only the basic minions")
+		assert_false(["bramble_boar", "void_beetle"].has(str(entry["enemy"])), "wave 1 has no from_wave 2+ minions")
 	assert_eq(runner.plan(1).size(), 6)
 	assert_eq(runner.plan(30).size(), 6 + 14 + 1, "6 + 0.5 per wave, plus the boss")
 

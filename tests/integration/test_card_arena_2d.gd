@@ -143,3 +143,32 @@ func test_camera_fits_the_arena_between_the_hud_bars() -> void:
 	assert_true(free.grow(1.0).has_point(top_left), "%s inside %s" % [top_left, free])
 	assert_true(free.grow(1.0).has_point(bottom_right), "%s inside %s" % [bottom_right, free])
 	assert_false(arena.map.show_ui_zones, "placeholder UI zones are hidden under the real HUD")
+
+
+func test_spec_enemies_draw_their_sheet_frame_for_their_heading() -> void:
+	var world := arena.world
+	var grunt := WorldEnemies.spawn(world, arena.battle, "gear_grunt", 70.0, 1.1)
+	arena._sync_all()
+	var view := arena.get_enemy_view(grunt.enemy_id)
+	assert_not_null(view)
+	assert_true(view.has_sprite())
+	assert_eq(view.facing, EnemyFacing.Dir.UP, "walks up the left side from the portal")
+	grunt.progress = arena.battle.track_length * 0.5
+	arena._sync_all()
+	assert_eq(view.facing, EnemyFacing.Dir.RIGHT, "across the top")
+	grunt.progress = arena.battle.track_length * 0.9
+	arena._sync_all()
+	assert_eq(view.facing, EnemyFacing.Dir.DOWN, "down to the gate")
+	var scrapper := WorldEnemies.spawn(world, arena.battle, "clockwork_scrapper", 70.0, 1.1)
+	assert_false(arena.get_enemy_view(scrapper.enemy_id).has_sprite())
+
+
+func test_enemy_attacks_play_without_costing_hearts() -> void:
+	var spitter := WorldEnemies.spawn(arena.world, arena.battle, "spore_spitter", 70.0, 1.1)
+	spitter.progress = arena.battle.track_length - 4.6
+	for i in 30:
+		arena.advance_step()
+	arena._sync_all()
+	assert_eq(spitter.state(), CardEnemy.State.ATTACKING)
+	assert_eq(arena.battle.lives, 3)
+	assert_true(arena.fx.get_child_count() > 0, "spit and pool effects")

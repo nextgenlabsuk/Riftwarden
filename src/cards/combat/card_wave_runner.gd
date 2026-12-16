@@ -11,8 +11,14 @@ extends RefCounted
 signal wave_started(wave: int, is_boss_wave: bool)
 signal wave_cleared(wave: int)
 signal all_waves_cleared()
+signal wave_state_changed(state: WaveState)
 
 enum Phase { PREPARING, SPAWNING, FIGHTING, BETWEEN, VICTORY, DEFEAT }
+## The wave controller's state machine as the enemy spec names it. Each
+## state covers one or more phases: WAVE_PENDING = PREPARING (countdown before
+## wave 1), WAVE_ACTIVE = SPAWNING or FIGHTING, WAVE_COMPLETED = BETWEEN (the
+## break before the next wave), then VICTORY or DEFEAT.
+enum WaveState { WAVE_PENDING, WAVE_ACTIVE, WAVE_COMPLETED, VICTORY, DEFEAT }
 
 var battle: CardBattle
 var world: WorldData
@@ -24,6 +30,7 @@ var countdown: float = 12.0
 
 var _queue: Array[Dictionary] = []
 var _spawn_timer: float = 0.0
+var _last_state: WaveState = WaveState.WAVE_PENDING
 
 
 ## `stage_id` picks the world stage (default: the first). `waves` overrides
@@ -36,6 +43,23 @@ func _init(card_battle: CardBattle, world_data: WorldData = null, stage_id: Stri
 		stage = world.stages[0]
 	wave_count = waves if waves > 0 else int(world.waves.get("total", 30))
 	countdown = float(world.waves.get("first_countdown_sec", 12.0))
+
+
+func wave_state() -> WaveState:
+	match phase:
+		Phase.SPAWNING, Phase.FIGHTING:
+			return WaveState.WAVE_ACTIVE
+		Phase.BETWEEN:
+			return WaveState.WAVE_COMPLETED
+		Phase.VICTORY:
+			return WaveState.VICTORY
+		Phase.DEFEAT:
+			return WaveState.DEFEAT
+	return WaveState.WAVE_PENDING
+
+
+static func wave_state_name(state: WaveState) -> String:
+	return WaveState.keys()[state]
 
 
 func boss_waves() -> Array:
@@ -106,10 +130,49 @@ func wave_speed() -> float:
 	return float(world.waves.get("base_speed", 1.1)) * float(difficulty.get("speed_multiplier", 1.0))
 
 
-## The enemies of one wave in spawn order: {"enemy": id, "hp", "speed"},
-## where hp and speed are the wave's base values. The same stage and wave
-## always give the same plan.
+## The stage's hand-written wave (world.json "scripted_waves"), or {}.
+func scripted_wave(number: int) -> Dictionary:
+	return (stage.get("scripted_waves", {}) as Dictionary).get(str(number), {}) as Dictionary
+
+
+## The enemies of one wave in spawn order: {"enemy": id, "hp", "speed",
+## "delay"}, where hp and speed are the wave's base values and delay is the
+## wait after the previous spawn. The same stage and wave always give the
+## same plan.
 func plan(number: int) -> Array[Dictionary]:
+	var out := _scripted_plan(number) if not scripted_wave(number).is_empty() else _generated_plan(number)
+	_set_delays(out, float(scripted_wave(number).get("spawn_interval_sec", world.waves.get("spawn_interval_sec", 0.9))))
+	return out
+
+
+## Spawn gaps: the wave's interval, except that pack enemies (pack_gap_sec)
+## follow one of their own kind closely.
+func _set_delays(entries: Array[Dictionary], interval: float) -> void:
+	for i in entries.size():
+		var delay := interval
+		if i == 0:
+			delay = 0.0
+		elif entries[i]["enemy"] == entries[i - 1]["enemy"]:
+			var traits := world.get_enemy(str(entries[i]["enemy"])).get("traits", {}) as Dictionary
+			if traits.has("pack_gap_sec"):
+				delay = float(traits["pack_gap_sec"])
+		entries[i]["delay"] = delay
+
+
+func _scripted_plan(number: int) -> Array[Dictionary]:
+	var hp := wave_hp(number)
+	var speed := wave_speed()
+	var out: Array[Dictionary] = []
+	for group: Dictionary in scripted_wave(number).get("groups", []) as Array:
+		for i in int(group.get("count", 0)):
+			out.append({"enemy": str(group["enemy"]), "hp": hp, "speed": speed})
+	var boss := boss_for_wave(number)
+	if not boss.is_empty():
+		out.append({"enemy": str(boss["id"]), "hp": hp, "speed": speed})
+	return out
+
+
+func _generated_plan(number: int) -> Array[Dictionary]:
 	var rules := world.waves
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash("%s:%d" % [str(stage.get("id", "")), number])
@@ -149,6 +212,14 @@ func _pick_weighted(pool: Array[Dictionary], total_weight: float, rng: RandomNum
 
 
 func step(delta: float) -> void:
+	_step_phase(delta)
+	var state := wave_state()
+	if state != _last_state:
+		_last_state = state
+		wave_state_changed.emit(state)
+
+
+func _step_phase(delta: float) -> void:
 	if phase == Phase.VICTORY or phase == Phase.DEFEAT:
 		return
 	if battle.is_over():
@@ -162,9 +233,10 @@ func step(delta: float) -> void:
 		Phase.SPAWNING:
 			_spawn_timer -= delta
 			if _spawn_timer <= 0.0 and not _queue.is_empty():
-				_spawn_timer += float(world.waves.get("spawn_interval_sec", 0.9))
 				var entry: Dictionary = _queue.pop_front()
 				WorldEnemies.spawn(world, battle, str(entry["enemy"]), float(entry["hp"]), float(entry["speed"]))
+				if not _queue.is_empty():
+					_spawn_timer += float(_queue[0].get("delay", world.waves.get("spawn_interval_sec", 0.9)))
 			if _queue.is_empty():
 				phase = Phase.FIGHTING
 		Phase.FIGHTING:
