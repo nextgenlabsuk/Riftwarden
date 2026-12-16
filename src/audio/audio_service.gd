@@ -48,6 +48,42 @@ const RECIPES: Dictionary = {
 	&"ability_solara": [4, 523.0, 784.0, 0.7, 0.38, 0.0],
 }
 
+## Layered combat sounds (Luke's sound brief, 16 Dec 2026): each is several
+## RECIPES-style layers, [start delay s, recipe], mixed into one clip.
+const LAYERED: Dictionary = {
+	# Tinkerer Pip: brisk metallic clink + tiny spark zap.
+	&"wrench_attack": [[0.0, [4, 1760.0, 1480.0, 0.14, 0.32, 0.0]], [0.0, [3, 2400.0, 2200.0, 0.05, 0.1, 0.2]],
+		[0.035, [3, 900.0, 1500.0, 0.08, 0.16, 0.35]]],
+	# Bellows Brute: low punchy thump + steam hiss burst.
+	&"steam_slam": [[0.0, [0, 120.0, 42.0, 0.28, 0.55, 0.1]], [0.04, [0, 300.0, 300.0, 0.38, 0.22, 1.0]]],
+	# Bramble Hound: quick snap / bite + light rustle.
+	&"vine_snap": [[0.0, [3, 520.0, 190.0, 0.07, 0.38, 0.45]], [0.05, [0, 400.0, 400.0, 0.22, 0.16, 0.95]]],
+	# Sporeling: bouncy bubbly pop + soft chime.
+	&"spore_pop": [[0.0, [0, 260.0, 820.0, 0.09, 0.4, 0.0]], [0.05, [0, 520.0, 1040.0, 0.07, 0.22, 0.0]],
+		[0.07, [4, 1318.0, 1318.0, 0.32, 0.18, 0.0]]],
+	# Hex Scribe: mystical arpeggio + subtle low sweep.
+	&"hex_cast": [[0.0, [0, 240.0, 110.0, 0.6, 0.2, 0.0]], [0.0, [4, 659.0, 659.0, 0.26, 0.18, 0.0]],
+		[0.07, [4, 784.0, 784.0, 0.26, 0.18, 0.0]], [0.14, [4, 988.0, 988.0, 0.26, 0.16, 0.0]],
+		[0.21, [4, 1318.0, 1318.0, 0.34, 0.15, 0.0]]],
+	# Any enemy taking a hit: short impact thud / pop.
+	&"enemy_hit": [[0.0, [0, 210.0, 85.0, 0.1, 0.42, 0.3]]],
+	&"enemy_hit_crit": [[0.0, [0, 230.0, 80.0, 0.14, 0.45, 0.35]], [0.01, [4, 1046.0, 1175.0, 0.18, 0.2, 0.0]]],
+	# The Rift Portal: soft low purple hum / pulse.
+	&"rift_pulse": [[0.0, [0, 68.0, 92.0, 0.9, 0.42, 0.0]], [0.0, [3, 136.0, 122.0, 0.9, 0.1, 0.0]],
+		[0.12, [4, 392.0, 370.0, 0.6, 0.06, 0.0]]],
+}
+## Per-event pitch jitter that overrides PITCH_JITTER (rapid hits stay lively).
+const JITTER: Dictionary = {&"enemy_hit": 0.08, &"enemy_hit_crit": 0.08}
+## Per-event minimum gaps that override MIN_GAP.
+const GAPS: Dictionary = {&"enemy_hit": 0.05, &"rift_pulse": 0.6}
+## Each card's own attack sound; other cards use their attack kind's sound.
+const CARD_ATTACKS: Dictionary = {
+	"ig_tinkerer_pip": &"wrench_attack", "ig_bellows_brute": &"steam_slam", "vw_bramble_hound": &"vine_snap",
+	"vw_sporeling": &"spore_pop", "ac_hex_scribe": &"hex_cast",
+}
+## Layered clips are scaled down to at most this peak (0..1).
+const LAYER_PEAK: float = 0.5
+
 var muted: bool = false
 
 var _streams: Dictionary = {}  # event -> AudioStream
@@ -61,6 +97,8 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	for event: StringName in RECIPES:
 		_streams[event] = _synthesise(RECIPES[event])
+	for event: StringName in LAYERED:
+		_streams[event] = _synthesise_layers(LAYERED[event])
 	for i in POOL_SIZE:
 		var player := AudioStreamPlayer.new()
 		player.volume_db = BUS_VOLUME_DB
@@ -87,15 +125,59 @@ func play(event: StringName) -> void:
 		_streams[event] = null
 		return
 	var now := Time.get_ticks_msec() / 1000.0
-	if now - float(_last_played.get(event, -1.0)) < MIN_GAP:
+	if now - float(_last_played.get(event, -1.0)) < float(GAPS.get(event, MIN_GAP)):
 		return
 	_last_played[event] = now
 	var player := _players[_next_player]
 	_next_player = (_next_player + 1) % _players.size()
 	player.stream = stream
-	player.pitch_scale = 1.0 + randf_range(-PITCH_JITTER, PITCH_JITTER)
+	var jitter := float(JITTER.get(event, PITCH_JITTER))
+	player.pitch_scale = 1.0 + randf_range(-jitter, jitter)
 	player.play()
 	_plays += 1
+
+
+## The attack sound for a card: its own when it has one, else by attack kind.
+static func attack_event(card_id: String, kind: String) -> StringName:
+	if CARD_ATTACKS.has(card_id):
+		return CARD_ATTACKS[card_id]
+	for word: String in ["lightning", "arc", "zap"]:
+		if kind.contains(word):
+			return &"zap"
+	for word: String in ["laser", "lance", "sonic", "ring", "beam"]:
+		if kind.contains(word):
+			return &"beam"
+	for word: String in ["cannon", "spore", "puffball", "orb", "lob"]:
+		if kind.contains(word):
+			return &"lob"
+	return &"bolt"
+
+
+## Mixes [delay, recipe] layers into one clip, scaled to LAYER_PEAK at most.
+func _synthesise_layers(layers: Array) -> AudioStreamWAV:
+	var mix := PackedFloat32Array()
+	for layer: Array in layers:
+		var start := int(float(layer[0]) * MIX_RATE)
+		var clip := _synthesise(layer[1] as Array).data
+		var count := clip.size() / 2
+		if mix.size() < start + count:
+			mix.resize(start + count)
+		for i in count:
+			mix[start + i] += clip.decode_s16(i * 2) / 32767.0
+	var peak := 0.0
+	for value in mix:
+		peak = maxf(peak, absf(value))
+	var gain := minf(1.0, LAYER_PEAK / maxf(peak, 0.0001))
+	var data := PackedByteArray()
+	data.resize(mix.size() * 2)
+	for i in mix.size():
+		data.encode_s16(i * 2, clampi(int(mix[i] * gain * 32767.0), -32768, 32767))
+	var stream := AudioStreamWAV.new()
+	stream.format = AudioStreamWAV.FORMAT_16_BITS
+	stream.mix_rate = MIX_RATE
+	stream.stereo = false
+	stream.data = data
+	return stream
 
 
 func _synthesise(recipe: Array) -> AudioStreamWAV:
