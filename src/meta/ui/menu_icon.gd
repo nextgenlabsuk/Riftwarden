@@ -4,10 +4,24 @@ extends Control
 ## Drawn with shapes instead of font symbols, which the web build's font
 ## doesn't include.
 
-const KINDS: Array[String] = ["trophy", "gold", "gem", "gear", "battle", "deck", "shop", "quests", "events", "clan", "chest", "card", "lock", "close", "bullet", "home", "left", "right", "play", "sound", "eye", "person", "help", "exit"]
+const KINDS: Array[String] = ["trophy", "gold", "gem", "gear", "battle", "deck", "shop", "quests", "events", "clan", "chest", "card", "lock", "close", "bullet", "home", "left", "right", "play", "sound", "eye", "person", "help", "exit", "road", "ranks", "xp", "chests"]
 
 var kind: String = "gold"
 var color: Color = Color.WHITE
+
+
+## Kit-only kinds fall back to the closest drawn icon.
+func _drawn_kind() -> String:
+	match kind:
+		"road":
+			return "trophy"
+		"ranks":
+			return "clan"
+		"xp":
+			return "events"
+		"chests":
+			return "chest"
+	return kind
 
 
 func _init(icon_kind: String = "gold", icon_color: Color = Color.WHITE, size_px: float = 22.0) -> void:
@@ -18,9 +32,15 @@ func _init(icon_kind: String = "gold", icon_color: Color = Color.WHITE, size_px:
 
 
 func _draw() -> void:
+	var art := UiKit.icon(kind)
+	if art != null:
+		# Painted kit icon. A near-black colour (drop shadows) draws its silhouette.
+		var shade := Color(0, 0, 0, color.a) if color.get_luminance() < 0.08 else Color.WHITE
+		draw_texture_rect(art, UiKit.fit(art, Rect2(Vector2.ZERO, size)), false, shade)
+		return
 	var c := size * 0.5
 	var r := minf(size.x, size.y) * 0.45
-	match kind:
+	match _drawn_kind():
 		"trophy":
 			_poly([c + Vector2(-r * 0.8, -r * 0.8), c + Vector2(r * 0.8, -r * 0.8), c + Vector2(r * 0.55, r * 0.05),
 				c + Vector2(r * 0.15, r * 0.3), c + Vector2(-r * 0.15, r * 0.3), c + Vector2(-r * 0.55, r * 0.05)])

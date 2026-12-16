@@ -19,7 +19,7 @@ func _init(type: String = ChestSystem.BRONZE, size_px: float = 96.0) -> void:
 
 func _ready() -> void:
 	var faction := ChestSystem.faction_of(chest_type)
-	if not faction.is_empty():
+	if not faction.is_empty() and UiKit.chest(chest_type) == null:
 		var emblem := FactionEmblem.new(faction, custom_minimum_size.x * 0.3)
 		emblem.name = "Emblem"
 		add_child(emblem)
@@ -48,6 +48,10 @@ static func chest_color(type: String) -> Color:
 
 
 func _draw() -> void:
+	var art := UiKit.chest(chest_type)
+	if art != null and not open:
+		draw_texture_rect(art, UiKit.fit(art, Rect2(Vector2.ZERO, size)), false)
+		return
 	var w := size.x
 	var h := size.y
 	var color := chest_color(chest_type)

@@ -15,6 +15,13 @@ const DIR := "res://assets/units/"
 const CANVAS := 512
 const BASELINE := 448
 const DIRECTIONS: Array[String] = ["up", "down", "left", "right"]
+## Eight-direction views (tools/slice_ui_kit.py), clockwise from facing the
+## camera, in the order of Luke's 8-directional sheet:
+##   assets/units/<faction>/<card_id>/dir8/<card_id>_<direction>.png
+## Each is a CANVAS8 square with the feet centred on BASELINE8.
+const DIRECTIONS_8: Array[String] = ["down", "down_right", "right", "up_right", "up", "up_left", "left", "down_left"]
+const CANVAS8 := 256
+const BASELINE8 := 232
 const FACTION_DIRS: Dictionary = {
 	"ig": "iron_gear", "vw": "verdant_wilds", "ac": "abyssal_choir", "sf": "sunforged",
 }
@@ -45,6 +52,37 @@ static func has_art(card_id: String) -> bool:
 		if texture(card_id, view) == null:
 			return false
 	return true
+
+
+## One of DIRECTIONS_8, or null when the unit has no 8-direction art.
+static func texture_8(card_id: String, direction: String) -> Texture2D:
+	var file := folder(card_id) + "dir8/" + card_id + "_" + direction + ".png"
+	if not _cache.has(file):
+		_cache[file] = load(file) as Texture2D if ResourceLoader.exists(file) else null
+	return _cache[file] as Texture2D
+
+
+## True only when all eight directions exist.
+static func has_art_8(card_id: String) -> bool:
+	for direction in DIRECTIONS_8:
+		if texture_8(card_id, direction) == null:
+			return false
+	return true
+
+
+## Which of the eight views faces along a screen-space vector (x right,
+## y down). A zero vector faces the camera ("down").
+static func direction_8(facing: Vector2) -> String:
+	if facing.length_squared() < 0.000001:
+		return "down"
+	var turn := atan2(facing.x, facing.y)  # down 0, right PI/2, up PI, left -PI/2
+	var step := int(round(turn / (PI / 4.0)))
+	return DIRECTIONS_8[posmod(step, 8)]
+
+
+## The Home-screen squad pose (from the Active Squad sheet), or null.
+static func hero(card_id: String) -> Texture2D:
+	return texture(card_id, "hero")
 
 
 static func portrait(card_id: String) -> Texture2D:

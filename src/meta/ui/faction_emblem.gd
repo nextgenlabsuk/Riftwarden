@@ -21,6 +21,10 @@ func _init(faction_name: String = "", size_px: float = 48.0) -> void:
 
 
 func _draw() -> void:
+	var art := UiKit.emblem(faction)
+	if art != null:
+		draw_texture_rect(art, UiKit.fit(art, Rect2(Vector2.ZERO, size)), false, Color(1, 1, 1, tint.a))
+		return
 	var center := size * 0.5
 	var r := minf(size.x, size.y) * 0.42
 	match faction:
