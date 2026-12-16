@@ -62,6 +62,8 @@ var _ability_text_at: Dictionary = {}  # unit_id -> battle time of its last abil
 
 
 func _ready() -> void:
+	# Lower rows draw over the heads of the row behind them.
+	unit_layer.y_sort_enabled = true
 	if registry == null:
 		registry = CardRegistry.load_default()
 	if deck.is_empty():
@@ -434,6 +436,8 @@ func _on_unit_attacked(unit: CardUnit, target: CardEnemy, _damage: float, crit: 
 	var from := view.position
 	var to := enemy_view.position
 	view.play_attack(to)
+	Sfx.unit_attack(unit.card_id, kind)
+	Sfx.enemy_hit(crit)
 	if BEAMS.has(kind):
 		fx.beam(from, to, colour, 0.18, 9.0 if crit else 6.0)
 	else:
@@ -501,6 +505,7 @@ func _on_hazard_detonated(hazard: Dictionary) -> void:
 
 
 func _on_wave_started(wave: int, is_boss: bool) -> void:
+	Sfx.rift_pulse()
 	if is_boss:
 		var boss_name := str(waves.boss_for_wave(wave).get("name", "Boss"))
 		hud.show_toast("Wave %d: %s approaches!" % [wave, boss_name])

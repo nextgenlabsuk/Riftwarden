@@ -10,7 +10,9 @@ signal changed
 
 const SAVE_PATH := "user://profile.json"
 const DECK_SIZE := 5
-const STARTER_DECK: Array[String] = ["ig_tinkerer_pip", "vw_sporeling", "ac_bellringer", "sf_censer_bearer", "sf_dawn_lancer"]
+## Luke's Active Squad (16 Dec 2026): Pip, Bellows Brute, Bramble Hound,
+## Sporeling and Hex Scribe, in that slot order (the Home courtyard's V).
+const STARTER_DECK: Array[String] = ["ig_tinkerer_pip", "ig_bellows_brute", "vw_bramble_hound", "vw_sporeling", "ac_hex_scribe"]
 ## World stages as arenas: {"id", "name", "trophies"} (trophies = trophy_min),
 ## built from data/world/world.json so the stage list lives in one place.
 static var ARENAS: Array[Dictionary] = _arenas_from_world()

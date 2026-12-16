@@ -20,12 +20,12 @@ func test_new_profile_owns_commons_and_rares_and_has_a_full_deck() -> void:
 
 func test_deck_slots_swap_and_refuse_locked_cards() -> void:
 	assert_false(profile.set_deck_slot(0, "sf_dawnbringer_seraph"))
-	assert_true(profile.set_deck_slot(0, "ig_bellows_brute"))
-	assert_eq(profile.deck[0], "ig_bellows_brute")
-	var lancer_slot := profile.deck.find("sf_dawn_lancer")
 	assert_true(profile.set_deck_slot(0, "sf_dawn_lancer"))
 	assert_eq(profile.deck[0], "sf_dawn_lancer")
-	assert_eq(profile.deck[lancer_slot], "ig_bellows_brute", "cards already in the deck swap places")
+	var sporeling_slot := profile.deck.find("vw_sporeling")
+	assert_true(profile.set_deck_slot(0, "vw_sporeling"))
+	assert_eq(profile.deck[0], "vw_sporeling")
+	assert_eq(profile.deck[sporeling_slot], "sf_dawn_lancer", "cards already in the deck swap places")
 	assert_false(profile.set_deck_slot(5, "vw_sporeling"))
 
 

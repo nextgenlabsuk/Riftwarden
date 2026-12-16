@@ -16,3 +16,18 @@ static func play(event: StringName) -> void:
 	var node := service()
 	if node != null:
 		node.play(event)
+
+
+## A unit's attack sound (its own for the squad, else by attack kind).
+static func unit_attack(card_id: String, kind: String = "bolt") -> void:
+	play(SoundBank.attack_event(card_id, kind))
+
+
+## An enemy taking a hit; crits add a bright ting.
+static func enemy_hit(is_crit: bool = false) -> void:
+	play(&"enemy_hit_crit" if is_crit else &"enemy_hit")
+
+
+## The Rift Portal's low hum (wave starts, tapping the portal).
+static func rift_pulse() -> void:
+	play(&"rift_pulse")

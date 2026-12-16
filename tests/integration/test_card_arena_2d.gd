@@ -143,3 +143,20 @@ func test_camera_fits_the_arena_between_the_hud_bars() -> void:
 	assert_true(free.grow(1.0).has_point(top_left), "%s inside %s" % [top_left, free])
 	assert_true(free.grow(1.0).has_point(bottom_right), "%s inside %s" % [bottom_right, free])
 	assert_false(arena.map.show_ui_zones, "placeholder UI zones are hidden under the real HUD")
+
+
+func test_units_with_painted_art_stand_as_full_body_sprites() -> void:
+	var pip := arena.battle.add_unit("ig_tinkerer_pip", 0)
+	var lancer := arena.battle.add_unit("sf_dawn_lancer", 1)
+	await wait_frames(1)
+	var pip_view := arena.get_unit_view(pip.unit_id)
+	assert_true(pip_view.is_full_body(), "Pip stands as his painted sprite")
+	assert_false(arena.get_unit_view(lancer.unit_id).is_full_body(), "units without painted art keep the portrait")
+	assert_true(arena.unit_layer.y_sort_enabled, "front rows draw over the row behind")
+	assert_eq(pip_view.direction, "down", "idle units face the camera")
+	pip_view.play_attack(pip_view.global_position + Vector2(-100, 0))
+	assert_eq(pip_view.direction, "left", "turns to face a target on the left")
+	pip_view.play_attack(pip_view.global_position + Vector2(80, -80))
+	assert_eq(pip_view.direction, "up_right", "eight directions, not a mirror")
+	pip_view._process(UnitView2D.FACE_HOLD + 0.1)
+	assert_eq(pip_view.direction, "down", "turns back after a moment")

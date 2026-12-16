@@ -462,6 +462,7 @@ func _build_home(page: VBoxContainer) -> void:
 
 ## The Rift Portal opens stage selection: the Battle tab's stage road.
 func open_stage_select() -> void:
+	Sfx.rift_pulse()
 	show_tab(tab_index("Battle"))
 
 
