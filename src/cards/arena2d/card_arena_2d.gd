@@ -22,9 +22,6 @@ signal finished(victory: bool)
 
 const STEP := CardBattle.STEP
 const SCENE_PATH := "res://scenes/card_arena_2d.tscn"
-## Attacks that are lobbed (arc) or drawn as a beam; the rest fly straight.
-const LOBBED: PackedStringArray = ["wrench_toss", "cannon_volley", "puffball", "spore_seed"]
-const BEAMS: PackedStringArray = ["lightning_arc", "sun_lance", "golden_laser", "sonic_wave"]
 const HAZARD_COLORS: Dictionary = {&"crater": Color(1.0, 0.35, 0.15, 0.35), &"scorch": Color(1.0, 0.7, 0.2, 0.4)}
 ## Margin (map pixels) kept around the arena when fitting it into the HUD's free area.
 const FIT_MARGIN := 10.0
@@ -505,10 +502,7 @@ func _on_unit_attacked(unit: CardUnit, target: CardEnemy, _damage: float, crit: 
 	view.play_attack(to)
 	Sfx.unit_attack(unit.card_id, kind)
 	Sfx.enemy_hit(crit)
-	if BEAMS.has(kind):
-		fx.beam(from, to, colour, 0.18, 9.0 if crit else 6.0)
-	else:
-		fx.projectile(from, to, colour, 60.0 if LOBBED.has(kind) else 0.0, 9.0 if crit else 7.0)
+	fx.attack(kind, from, to, colour, crit)
 	if crit:
 		fx.float_text(to + Vector2(0, -40), "Crit!", Color(1.0, 0.85, 0.3))
 

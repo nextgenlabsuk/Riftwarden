@@ -37,6 +37,11 @@ func _draw() -> void:
 		draw_line(line["a"] as Vector2, line["b"] as Vector2, line["color"] as Color, 3.0)
 
 
+## Plays the full 2D visual for a basic attack of UnitLook `kind`.
+func attack(kind: String, from: Vector2, to: Vector2, colour: Color, crit: bool = false) -> void:
+	AttackFx2D.spawn(self, kind, from, to, colour, crit)
+
+
 ## A glowing ball flying from `from` to `to`; `arc` lifts it into a lob.
 func projectile(from: Vector2, to: Vector2, colour: Color, arc: float = 0.0, size: float = 7.0) -> Node2D:
 	var dot := _Shape.new()
