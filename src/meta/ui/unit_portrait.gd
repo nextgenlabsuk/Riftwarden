@@ -13,6 +13,9 @@ var spin: bool = true
 
 var _viewport: SubViewport
 var _pivot: Node3D
+## Luke's painted squad pose, shown instead of the 3D model when it exists.
+var _hero: Texture2D
+var _time: float = 0.0
 
 
 func setup(card_registry: CardRegistry, card_data: Dictionary, portrait_size: Vector2) -> UnitPortrait:
@@ -21,6 +24,9 @@ func setup(card_registry: CardRegistry, card_data: Dictionary, portrait_size: Ve
 	custom_minimum_size = portrait_size
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	clip_contents = true
+	_hero = UnitArt.hero(str(card.get("id", "")))
+	if _hero != null:
+		return self
 	var container := SubViewportContainer.new()
 	container.name = "Viewport"
 	container.stretch = true
@@ -78,6 +84,9 @@ func set_rank(merge_rank: int) -> void:
 
 
 func _process(delta: float) -> void:
+	if _hero != null and spin:
+		_time += delta
+		queue_redraw()
 	if spin and _pivot != null:
 		_pivot.rotate_y(delta * 0.6)
 
@@ -91,3 +100,9 @@ func _draw() -> void:
 	draw_circle(Vector2(size.x * 0.5, size.y * 0.42), size.x * 0.42, Color(faction_color.lightened(0.4), 0.14))
 	# Floor glow under the model.
 	draw_circle(Vector2(size.x * 0.5, size.y * 0.86), size.x * 0.3, Color(0, 0, 0, 0.25))
+	if _hero != null:
+		var breath := sin(_time * 2.2)
+		var box := UiKit.fit(_hero, Rect2(size * Vector2(0.06, 0.06), size * Vector2(0.88, 0.84)))
+		box.size.y *= 1.0 + breath * 0.012
+		box.position.y = size.y * 0.9 - box.size.y
+		draw_texture_rect(_hero, box, false)

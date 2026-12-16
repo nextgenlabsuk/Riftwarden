@@ -153,14 +153,18 @@ func test_inspector_rank_slider_and_use_in_deck_swap() -> void:
 	inspector.set_rank(4)
 	damage = inspector.find_child("Stat_Damage", true, false) as Label
 	assert_eq(damage.text, CardText.number(snappedf(52.0 * pow(1.45, 3), 0.1)))
+	assert_null(inspector.find_child("UseInDeck", true, false), "the Brute is already in the starter squad")
+	inspector.queue_free()
+	inspector = menu.inspect("sf_dawn_lancer")
+	await wait_frames(2)
 	(inspector.find_child("UseInDeck", true, false) as Button).pressed.emit()
 	await wait_frames(1)
-	assert_eq(menu.swap_card, "ig_bellows_brute")
+	assert_eq(menu.swap_card, "sf_dawn_lancer")
 	assert_eq(menu.current_tab, 1)
 	assert_not_null(_page(1).find_child("SwapHint", true, false))
 	var strip := _page(1).find_child("DeckStrip", true, false)
 	(strip.get_child(2) as CardTile).pressed.emit((strip.get_child(2) as CardTile).card_id)
-	assert_eq(menu.profile.deck[2], "ig_bellows_brute")
+	assert_eq(menu.profile.deck[2], "sf_dawn_lancer")
 	assert_eq(menu.swap_card, "")
 
 
@@ -218,7 +222,7 @@ func test_deck_header_badges_and_level_tiles() -> void:
 	await wait_frames(1)
 	assert_not_null(_page(1).find_child("AvgLevel", true, false))
 	var balance := _page(1).find_child("FactionBalance", true, false)
-	assert_eq((balance.get_child(0) as Label).text, "Balanced", "starter deck spans all four factions")
+	assert_eq((balance.get_child(0) as Label).text, "Mixed · 3 factions", "the starter squad spans three factions")
 	var grid := _page(1).find_child("CollectionGrid", true, false)
 	for tile: CardTile in grid.get_children():
 		if tile.card_id == "vw_sporeling":

@@ -62,6 +62,8 @@ var _ability_text_at: Dictionary = {}  # unit_id -> battle time of its last abil
 
 
 func _ready() -> void:
+	# Lower rows draw over the heads of the row behind them.
+	unit_layer.y_sort_enabled = true
 	if registry == null:
 		registry = CardRegistry.load_default()
 	if deck.is_empty():
