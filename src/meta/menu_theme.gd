@@ -1,26 +1,36 @@
 class_name MenuTheme
 extends RefCounted
-## Deep navy and violet fantasy palette with metallic gold accents for the
-## portrait menus, plus the ornate panel and button styles (OrnateStyle).
-## Sizes are in the menu's 720-wide logical space.
+## Bright "vibrant tower arena" palette for the portrait menus: warm sand and
+## parchment panels with crisp dark-ink outlines, meadow green, sky blue and
+## glowing violet accents and warm gold highlights, plus the ornate panel and
+## button styles (OrnateStyle). Sizes are in the menu's 720-wide logical space.
 
-const BG_TOP := Color(0.07, 0.07, 0.19)
-const BG_BOTTOM := Color(0.025, 0.02, 0.07)
-const PANEL := Color(0.11, 0.1, 0.25)
-const PANEL_LIGHT := Color(0.18, 0.16, 0.36)
-const PANEL_DARK := Color(0.055, 0.05, 0.14)
-## Deep violet accent used for page backdrops and selected states.
-const VIOLET := Color(0.36, 0.2, 0.62)
-const ROYAL := Color(0.16, 0.3, 0.72)
-const GOLD := Color(0.86, 0.68, 0.31)
-const GOLD_LIGHT := Color(0.98, 0.86, 0.52)
-const GOLD_DARK := Color(0.45, 0.33, 0.14)
-const TEXT := Color(0.93, 0.92, 0.88)
-const TEXT_DIM := Color(0.64, 0.66, 0.84)
-const GEM := Color(0.45, 0.85, 0.95)
-const TROPHY := Color(1.0, 0.78, 0.3)
-const GOOD := Color(0.45, 0.85, 0.5)
-const DISABLED := Color(0.35, 0.37, 0.42)
+## Key colours from the art direction.
+const MEADOW := Color("8ac946")
+const SAND := Color("d8b77c")
+const SKY := Color("57c4e5")
+const VIOLET := Color("b45cff")
+const INK := Color("2b241b")
+
+const BG_TOP := Color("3aa9dc")
+const BG_BOTTOM := Color("a5e2f2")
+## Panels: parchment on top, warm sand below.
+const PANEL := Color("e9cf98")
+const PANEL_LIGHT := Color("f7e7c0")
+const PANEL_DARK := Color("c9a46a")
+## Deep blue for selected states and secondary buttons.
+const ROYAL := Color("2f8fd0")
+const GOLD := Color("f0a92e")
+const GOLD_LIGHT := Color("ffd65a")
+const GOLD_DARK := Color("9a6418")
+const TEXT := INK
+const TEXT_DIM := Color("6e5a3e")
+const GEM := Color("2fb8e8")
+const TROPHY := Color("ffc22e")
+const GOOD := Color("4fae2a")
+const DISABLED := Color("a59c8c")
+## Small accent labels on parchment (section captions, highlights).
+const HEADER := Color("b0560c")
 
 const FONT_SMALL := 16
 const FONT_BODY := 20
@@ -28,16 +38,16 @@ const FONT_TITLE := 26
 const FONT_HUGE := 36
 
 const RARITY_COLORS: Dictionary = {
-	"Common": Color(0.66, 0.69, 0.73),
-	"Rare": Color(0.29, 0.58, 0.98),
-	"Epic": Color(0.66, 0.38, 0.96),
-	"Legendary": Color(1.0, 0.74, 0.25),
+	"Common": Color("9aa7b4"),
+	"Rare": Color("2f8fe8"),
+	"Epic": Color("b45cff"),
+	"Legendary": Color("ffae1a"),
 }
 const FACTION_COLORS: Dictionary = {
-	"Iron & Gear": Color(0.78, 0.5, 0.26),
-	"Verdant Wilds": Color(0.33, 0.72, 0.36),
-	"Abyssal Choir": Color(0.52, 0.34, 0.86),
-	"Sunforged": Color(0.96, 0.76, 0.3),
+	"Iron & Gear": Color("d77a2e"),
+	"Verdant Wilds": Color("5cb82e"),
+	"Abyssal Choir": Color("9a52f0"),
+	"Sunforged": Color("f2b62a"),
 }
 
 
@@ -53,23 +63,30 @@ static func create() -> Theme:
 	var theme := Theme.new()
 	theme.default_font_size = FONT_BODY
 	theme.set_color("font_color", "Label", TEXT)
-	theme.set_color("font_outline_color", "Label", Color(0, 0, 0, 0.6))
+	theme.set_color("font_outline_color", "Label", Color(INK, 0.85))
 	theme.set_constant("separation", "VBoxContainer", 10)
 	theme.set_constant("separation", "HBoxContainer", 10)
-	theme.set_stylebox("normal", "Button", button_ornate(PANEL_LIGHT))
-	theme.set_stylebox("hover", "Button", button_ornate(PANEL_LIGHT.lightened(0.1)))
-	theme.set_stylebox("pressed", "Button", button_ornate(PANEL_LIGHT, true))
-	theme.set_stylebox("disabled", "Button", button_ornate(Color(0.2, 0.2, 0.27), false, DISABLED))
+	theme.set_stylebox("normal", "Button", button_ornate(SKY))
+	theme.set_stylebox("hover", "Button", button_ornate(SKY.lightened(0.1)))
+	theme.set_stylebox("pressed", "Button", button_ornate(SKY, true))
+	theme.set_stylebox("disabled", "Button", button_ornate(DISABLED, false, Color("c8bda8")))
 	theme.set_stylebox("focus", "Button", StyleBoxEmpty.new())
-	theme.set_color("font_color", "Button", GOLD_LIGHT)
+	theme.set_color("font_color", "Button", Color.WHITE)
 	theme.set_color("font_hover_color", "Button", Color.WHITE)
-	theme.set_color("font_pressed_color", "Button", GOLD_LIGHT)
-	theme.set_color("font_disabled_color", "Button", TEXT_DIM)
+	theme.set_color("font_pressed_color", "Button", Color.WHITE)
+	theme.set_color("font_disabled_color", "Button", Color("f3eee4"))
+	theme.set_color("font_outline_color", "Button", INK)
+	theme.set_constant("outline_size", "Button", 5)
 	theme.set_font_size("font_size", "Button", FONT_BODY)
 	theme.set_stylebox("panel", "PanelContainer", ornate())
-	theme.set_stylebox("background", "ProgressBar", bar_style(PANEL_DARK))
+	theme.set_color("font_color", "CheckButton", TEXT)
+	for state in ["font_hover_color", "font_focus_color", "font_pressed_color", "font_hover_pressed_color"]:
+		theme.set_color(state, "CheckButton", TEXT)
+	theme.set_constant("outline_size", "CheckButton", 0)
+	theme.set_color("font_color", "LineEdit", TEXT)
+	theme.set_stylebox("background", "ProgressBar", bar_style(Color(INK, 0.55)))
 	theme.set_stylebox("fill", "ProgressBar", bar_style(GOLD))
-	theme.set_stylebox("slider", "HSlider", bar_style(PANEL_DARK, 6))
+	theme.set_stylebox("slider", "HSlider", bar_style(Color(INK, 0.45), 6))
 	theme.set_stylebox("grabber_area", "HSlider", bar_style(GOLD, 6))
 	theme.set_stylebox("grabber_area_highlight", "HSlider", bar_style(GOLD_LIGHT, 6))
 	return theme
@@ -78,7 +95,7 @@ static func create() -> Theme:
 ## A panel in `background` with a gold-ish border (now an OrnateStyle: a
 ## gradient body and a bevelled border).
 static func panel_style(background: Color = PANEL, border: Color = GOLD_DARK, width: int = 2, radius: int = 14) -> OrnateStyle:
-	var style := OrnateStyle.make(background.lightened(0.07), background.darkened(0.4), border, float(width), float(radius))
+	var style := OrnateStyle.make(background.lightened(0.12), background.darkened(0.12), border, float(width), float(radius))
 	style.content_margin_left = 16
 	style.content_margin_right = 16
 	style.content_margin_top = 12
@@ -105,9 +122,9 @@ static func bar_style(color: Color, height: int = 0) -> StyleBoxFlat:
 
 static func chip_style(color: Color) -> StyleBoxFlat:
 	var style := StyleBoxFlat.new()
-	style.bg_color = Color(color, 0.18)
-	style.border_color = Color(color, 0.85)
-	style.set_border_width_all(1)
+	style.bg_color = Color(color.lightened(0.55), 0.9)
+	style.border_color = Color(color.darkened(0.25), 0.95)
+	style.set_border_width_all(2)
 	style.set_corner_radius_all(12)
 	style.content_margin_left = 10
 	style.content_margin_right = 10
@@ -135,7 +152,7 @@ static func wrapped(text: String, size: int = FONT_BODY, color: Color = TEXT) ->
 static func chip(text: String, color: Color) -> PanelContainer:
 	var panel := PanelContainer.new()
 	panel.add_theme_stylebox_override("panel", chip_style(color))
-	panel.add_child(label(text, FONT_SMALL, color.lightened(0.35)))
+	panel.add_child(label(text, FONT_SMALL, color.darkened(0.55)))
 	return panel
 
 
@@ -167,32 +184,32 @@ static func thousands(value: int) -> String:
 # --- Ornate styles ---------------------------------------------------------------
 
 ## A gradient panel with a bevelled gold border (OrnateStyle).
-static func ornate(top: Color = PANEL_LIGHT, bottom: Color = PANEL_DARK, border: Color = GOLD_DARK, width: float = 2.0, corner: float = 16.0) -> OrnateStyle:
+static func ornate(top: Color = PANEL_LIGHT, bottom: Color = PANEL, border: Color = GOLD, width: float = 2.0, corner: float = 16.0) -> OrnateStyle:
 	return OrnateStyle.make(top, bottom, border, width, corner)
 
 
 ## A raised button face in `color`: lighter at the top, darker at the bottom,
 ## gold rim. `down` is the pressed look (flatter, no shine).
 static func button_ornate(color: Color, down: bool = false, border: Color = GOLD) -> OrnateStyle:
-	var style := OrnateStyle.make(color.lightened(0.12 if not down else 0.0), color.darkened(0.45 if not down else 0.25), border, 2.0, 12.0)
+	var style := OrnateStyle.make(color.lightened(0.18 if not down else 0.0), color.darkened(0.28 if not down else 0.18), border, 2.0, 12.0)
 	style.with_margins(14, 10)
-	style.shine = 0.0 if down else 0.22
+	style.shine = 0.0 if down else 0.3
 	style.shadow_size = 2.0 if down else 5.0
 	style.shadow_offset = Vector2(0, 1 if down else 4)
 	return style
 
 
 ## Gives a button the full set of ornate faces in `color`.
-static func style_button(button: Button, color: Color, font_color: Color = Color.WHITE, border: Color = GOLD) -> Button:
+static func style_button(button: Button, color: Color, font_color: Color = Color.WHITE, border: Color = GOLD_LIGHT) -> Button:
 	button.add_theme_stylebox_override("normal", button_ornate(color, false, border))
 	button.add_theme_stylebox_override("hover", button_ornate(color.lightened(0.12), false, border.lightened(0.2)))
 	button.add_theme_stylebox_override("pressed", button_ornate(color, true, border))
-	button.add_theme_stylebox_override("disabled", button_ornate(Color(0.22, 0.22, 0.3), false, DISABLED))
+	button.add_theme_stylebox_override("disabled", button_ornate(DISABLED, false, Color("c8bda8")))
 	button.add_theme_color_override("font_color", font_color)
 	button.add_theme_color_override("font_hover_color", font_color.lightened(0.2))
 	button.add_theme_color_override("font_pressed_color", font_color)
-	button.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.55))
-	button.add_theme_constant_override("outline_size", 4 if font_color.get_luminance() > 0.5 else 0)
+	button.add_theme_color_override("font_outline_color", INK)
+	button.add_theme_constant_override("outline_size", 5 if font_color.get_luminance() > 0.5 else 0)
 	juice(button)
 	return button
 
@@ -216,8 +233,9 @@ static func juice(control: Control) -> void:
 ## A gold banner title with a dark outline.
 static func title(text: String, size: int = FONT_TITLE, color: Color = GOLD_LIGHT) -> Label:
 	var node := label(text, size, color)
-	node.add_theme_constant_override("outline_size", 6)
-	node.add_theme_color_override("font_outline_color", Color(0.08, 0.04, 0.12))
+	# Light text gets the dark-ink outline; dark text stands on its own.
+	node.add_theme_constant_override("outline_size", 6 if color.get_luminance() > 0.45 else 0)
+	node.add_theme_color_override("font_outline_color", INK)
 	return node
 
 

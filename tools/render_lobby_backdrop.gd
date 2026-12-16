@@ -1,7 +1,8 @@
 extends SceneTree
 ## Renders the lobby's centrepiece: the arena's floating island (SkyIsleView)
-## at dusk, seen from a low three-quarter angle, on a transparent background.
-## The lobby draws it over its animated night sky (LobbyBackdrop).
+## in bright daylight with Shattered Crossing's look, seen from a low
+## three-quarter angle, on a transparent background. The lobby draws it over
+## its animated day sky (LobbyBackdrop).
 ##   xvfb-run -a godot --path . --rendering-method gl_compatibility \
 ##     -s res://tools/render_lobby_backdrop.gd
 ## (it needs a display, so not --headless).
@@ -26,25 +27,26 @@ func _render() -> void:
 	var environment := Environment.new()
 	environment.background_mode = Environment.BG_CLEAR_COLOR
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	environment.ambient_light_color = Color(0.55, 0.5, 0.95)
-	environment.ambient_light_energy = 0.6
+	environment.ambient_light_color = Color(0.8, 0.88, 1.0)
+	environment.ambient_light_energy = 0.75
 	var world := WorldEnvironment.new()
 	world.environment = environment
 	viewport.add_child(world)
-	# Warm low sun from the right, cool moonlight from the left.
+	# Warm high sun from the right, soft sky fill from the left.
 	var key := DirectionalLight3D.new()
-	key.rotation_degrees = Vector3(-24, 55, 0)
-	key.light_energy = 1.15
-	key.light_color = Color(1.0, 0.78, 0.55)
+	key.rotation_degrees = Vector3(-42, 40, 0)
+	key.light_energy = 1.25
+	key.light_color = Color(1.0, 0.95, 0.85)
 	viewport.add_child(key)
 	var fill := DirectionalLight3D.new()
 	fill.rotation_degrees = Vector3(-30, -140, 0)
-	fill.light_energy = 0.55
-	fill.light_color = Color(0.55, 0.6, 1.0)
+	fill.light_energy = 0.45
+	fill.light_color = Color(0.7, 0.85, 1.0)
 	viewport.add_child(fill)
 
 	var layout := load("res://data/battlefields/sky_isle_arena.tres") as BattlefieldLayout
 	var view := SkyIsleView.new()
+	view.apply_look(StageLook.for_stage(StageLook.DEFAULT_ID))
 	viewport.add_child(view)
 	view.build(layout, GridGeometry.new(layout))
 	# The lobby draws its own drifting mist, so the arena's white clouds go.

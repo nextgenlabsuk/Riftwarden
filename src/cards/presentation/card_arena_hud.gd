@@ -17,10 +17,12 @@ const TOP_HEIGHT := 150.0
 const BANNER_WIDTH := 250.0
 const INFO_WIDTH := 300.0
 const PLANK_HEIGHT := 58.0
-const PILL_BG := Color(0.1, 0.17, 0.3, 0.88)
-const PILL_BORDER := Color(0.35, 0.5, 0.72)
-const BANNER_BG := Color(0.62, 0.13, 0.1)
-const BANNER_BORDER := Color(0.36, 0.12, 0.06)
+## Bright arena palette: sky-blue pills and a violet wave banner, all with
+## the crisp dark-ink outline the menus use.
+const PILL_BG := Color("2f8fd0")
+const PILL_BORDER := Color("2b241b")
+const BANNER_BG := Color("9a3fe0")
+const BANNER_BORDER := Color("2b241b")
 
 var input_surface: BattlefieldInput
 var hearts: HeartsDisplay
@@ -94,7 +96,7 @@ static func pill_style(background: Color = PILL_BG, border: Color = PILL_BORDER,
 	var style := StyleBoxFlat.new()
 	style.bg_color = background
 	style.border_color = border
-	style.set_border_width_all(2)
+	style.set_border_width_all(3)
 	style.set_corner_radius_all(radius)
 	style.content_margin_left = 10
 	style.content_margin_right = 10
@@ -166,13 +168,13 @@ func _build_banner() -> void:
 	_boss_bar.show_percentage = false
 	_boss_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var bar_bg := StyleBoxFlat.new()
-	bar_bg.bg_color = Color(0.25, 0.04, 0.04)
-	bar_bg.border_color = Color(0.2, 0.05, 0.03)
+	bar_bg.bg_color = Color(0.3, 0.1, 0.45)
+	bar_bg.border_color = Color("2b241b")
 	bar_bg.set_border_width_all(2)
 	bar_bg.set_corner_radius_all(8)
 	_boss_bar.add_theme_stylebox_override("background", ArenaSkin.style("hud_bar_bg", bar_bg))
 	var fill := StyleBoxFlat.new()
-	fill.bg_color = Color(0.95, 0.25, 0.2)
+	fill.bg_color = Color(1.0, 0.36, 0.3)
 	fill.set_corner_radius_all(8)
 	_boss_bar.add_theme_stylebox_override("fill", ArenaSkin.style("hud_bar_fill", fill))
 	bar_holder.add_child(_boss_bar)
@@ -190,7 +192,7 @@ func _build_banner() -> void:
 	# The timer hangs below the banner; Begin wave sits beside it.
 	_timer_pill = PanelContainer.new()
 	_timer_pill.name = "TimerPill"
-	_timer_pill.add_theme_stylebox_override("panel", pill_style(Color(0.2, 0.08, 0.06, 0.92), BANNER_BORDER, 14))
+	_timer_pill.add_theme_stylebox_override("panel", pill_style(Color("f0a92e"), BANNER_BORDER, 14))
 	_frame.add_child(_timer_pill)
 	var timer_row := HBoxContainer.new()
 	timer_row.add_theme_constant_override("separation", 6)
@@ -204,7 +206,7 @@ func _build_banner() -> void:
 	_begin_button.text = "GO"
 	_begin_button.focus_mode = Control.FOCUS_NONE
 	_begin_button.add_theme_font_size_override("font_size", 16)
-	var go := pill_style(Color(0.3, 0.72, 0.28), Color(0.15, 0.4, 0.12), 12)
+	var go := pill_style(Color("6fbf3a"), PILL_BORDER, 12)
 	go.content_margin_top = 0
 	go.content_margin_bottom = 0
 	_begin_button.add_theme_stylebox_override("normal", go)
@@ -238,7 +240,7 @@ func _build_top_right() -> void:
 	settings.name = "Settings"
 	settings.focus_mode = Control.FOCUS_NONE
 	settings.custom_minimum_size = Vector2(44, 44)
-	var cog_style := pill_style(Color(0.2, 0.36, 0.62), Color(0.1, 0.18, 0.35), 10)
+	var cog_style := pill_style(Color("57c4e5"), PILL_BORDER, 10)
 	for state: String in ["normal", "hover", "pressed"]:
 		settings.add_theme_stylebox_override(state, cog_style)
 	settings.tooltip_text = "Leave battle"
@@ -252,7 +254,7 @@ func _build_top_right() -> void:
 func _build_info() -> void:
 	_right = PanelContainer.new()
 	_right.name = "UnitPanel"
-	var style := pill_style(Color(0.12, 0.1, 0.08, 0.9), UiTheme.PANEL_BORDER, 12)
+	var style := MenuTheme.panel_style(MenuTheme.PANEL_LIGHT, MenuTheme.GOLD, 3, 14)
 	style.set_content_margin_all(12)
 	_right.add_theme_stylebox_override("panel", style)
 	_frame.add_child(_right)
@@ -265,7 +267,7 @@ func _build_info() -> void:
 func _build_mana() -> void:
 	_mana_pill = PanelContainer.new()
 	_mana_pill.name = "ManaPill"
-	_mana_pill.add_theme_stylebox_override("panel", ArenaSkin.style("mana_pill", pill_style(PILL_BG, Color(0.4, 0.75, 0.95), 22)))
+	_mana_pill.add_theme_stylebox_override("panel", ArenaSkin.style("mana_pill", pill_style(PILL_BG, PILL_BORDER, 22)))
 	_frame.add_child(_mana_pill)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
@@ -329,23 +331,26 @@ func show_unit(unit: CardUnit, partners: int = 0) -> void:
 		return
 	var card := unit.card
 	var faction := str(card.get("faction", ""))
-	_info.add_child(UiTheme.make_label(("%s · %s" % [faction, card.get("rarity", "")]).to_upper(), 14, MenuTheme.faction_color(faction).lightened(0.3)))
-	var title := UiTheme.make_label(str(card.get("name", "")), 24, UiTheme.TEXT)
+	_info.add_child(UiTheme.make_label(("%s · %s" % [faction, card.get("rarity", "")]).to_upper(), 14, MenuTheme.faction_color(faction).darkened(0.35)))
+	var title := UiTheme.make_label(str(card.get("name", "")), 24, MenuTheme.TEXT)
 	title.name = "UnitName"
 	_info.add_child(title)
-	_info.add_child(UiTheme.make_label("Rank %d  ·  Damage %d  ·  %.2f/s" % [unit.merge_rank, roundi(unit.stats.attack_damage), unit.effective_attack_speed()], 15, UiTheme.TEXT))
+	_info.add_child(UiTheme.make_label("Rank %d  ·  Damage %d  ·  %.2f/s" % [unit.merge_rank, roundi(unit.stats.attack_damage), unit.effective_attack_speed()], 15, MenuTheme.TEXT))
 	var ability: Dictionary = unit.ability
-	_info.add_child(UiTheme.make_label(str(ability.get("name", "")), 18, UiTheme.GOLD))
-	var text := UiTheme.make_label(CardText.ability_text(card), 14, UiTheme.TEXT)
+	_info.add_child(UiTheme.make_label(str(ability.get("name", "")), 18, MenuTheme.HEADER))
+	var text := UiTheme.make_label(CardText.ability_text(card), 14, MenuTheme.TEXT)
 	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	text.custom_minimum_size.x = INFO_WIDTH - 30
 	_info.add_child(text)
-	var bonus := UiTheme.make_label(("Merge bonus active: " if unit.merge_bonus_active() else "Merge bonus at rank 2: ") + CardText.merge_bonus_text(card), 14, UiTheme.ACCENT if unit.merge_bonus_active() else UiTheme.TEXT_DIM)
+	var bonus := UiTheme.make_label(("Merge bonus active: " if unit.merge_bonus_active() else "Merge bonus at rank 2: ") + CardText.merge_bonus_text(card), 14, MenuTheme.VIOLET.darkened(0.3) if unit.merge_bonus_active() else MenuTheme.TEXT_DIM)
 	bonus.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	bonus.custom_minimum_size.x = INFO_WIDTH - 30
 	_info.add_child(bonus)
 	var hint := "Tap a glowing twin to merge (%d on the board)." % partners if partners > 0 else "No twin of the same rank yet."
-	_info.add_child(UiTheme.make_label(hint, 14, UiTheme.GOLD if partners > 0 else UiTheme.TEXT_DIM))
+	_info.add_child(UiTheme.make_label(hint, 14, MenuTheme.GOOD.darkened(0.2) if partners > 0 else MenuTheme.TEXT_DIM))
+	# Dark text on parchment reads best without the HUD's ink outline.
+	for child in _info.get_children():
+		(child as Label).add_theme_constant_override("outline_size", 0)
 	_right.reset_size()
 
 
@@ -362,14 +367,18 @@ func show_result(victory: bool, detail: String) -> void:
 		return
 	_result = PanelContainer.new()
 	_result.name = "ResultPanel"
+	var panel := MenuTheme.panel_style(MenuTheme.PANEL_LIGHT, MenuTheme.GOLD, 4, 22)
+	panel.set_content_margin_all(28)
+	_result.add_theme_stylebox_override("panel", panel)
 	var box := VBoxContainer.new()
 	box.alignment = BoxContainer.ALIGNMENT_CENTER
 	box.add_theme_constant_override("separation", 14)
 	_result.add_child(box)
-	var title := UiTheme.make_label("Victory!" if victory else "The gate has fallen", UiTheme.FONT_HUGE, UiTheme.GOLD if victory else UiTheme.DANGER)
+	var title := MenuTheme.title("Victory!" if victory else "The gate has fallen", UiTheme.FONT_HUGE, MenuTheme.GOLD_LIGHT if victory else Color("ff6a4f"))
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(title)
-	var info := UiTheme.make_label(detail, UiTheme.FONT_BODY, UiTheme.TEXT)
+	var info := UiTheme.make_label(detail, UiTheme.FONT_BODY, MenuTheme.TEXT)
+	info.add_theme_constant_override("outline_size", 0)
 	info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(info)
 	var row := HBoxContainer.new()
@@ -378,11 +387,13 @@ func show_result(victory: bool, detail: String) -> void:
 	var again := Button.new()
 	again.name = "PlayAgain"
 	again.text = "Play again"
+	MenuTheme.style_button(again, MenuTheme.GOOD)
 	again.pressed.connect(func() -> void: play_again_pressed.emit())
 	row.add_child(again)
 	var menu := Button.new()
 	menu.name = "BackToMenu"
 	menu.text = "Menu"
+	MenuTheme.style_button(menu, MenuTheme.SKY.darkened(0.15))
 	menu.pressed.connect(func() -> void: menu_pressed.emit())
 	row.add_child(menu)
 	_root.add_child(_result)
@@ -428,7 +439,7 @@ func _layout() -> void:
 		battlefield_rect_changed.emit(rect)
 
 
-## The wooden ledge along the bottom of the screen, under the Summon button.
+## The sandstone ledge along the bottom of the screen, under the Summon button.
 class WoodPlank:
 	extends Control
 
@@ -437,14 +448,17 @@ class WoodPlank:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 	func _draw() -> void:
-		draw_rect(Rect2(Vector2.ZERO, size), Color(0.42, 0.26, 0.14))
-		draw_rect(Rect2(Vector2.ZERO, Vector2(size.x, 6)), Color(0.62, 0.42, 0.24))
-		draw_rect(Rect2(Vector2(0, size.y * 0.5), Vector2(size.x, 2)), Color(0.3, 0.18, 0.09))
+		# Warm sandstone ledge with a dark-ink top edge.
+		draw_rect(Rect2(Vector2.ZERO, size), Color("d8b77c"))
+		draw_rect(Rect2(Vector2(0, size.y * 0.55), Vector2(size.x, size.y * 0.45)), Color("c39d62"))
+		draw_rect(Rect2(Vector2.ZERO, Vector2(size.x, 4)), Color("2b241b"))
+		draw_rect(Rect2(Vector2(0, 4), Vector2(size.x, 5)), Color("f3dfae"))
+		draw_rect(Rect2(Vector2(0, size.y * 0.5), Vector2(size.x, 2)), Color(0.55, 0.4, 0.22))
 		var x := 0.0
 		var k := 0
 		while x < size.x:
 			var w := 140.0 + float((k * 37) % 60)
-			draw_line(Vector2(x, 6 if k % 2 == 0 else size.y * 0.5), Vector2(x, size.y * 0.5 if k % 2 == 0 else size.y), Color(0.28, 0.16, 0.08), 2.0)
-			draw_circle(Vector2(x + 10, size.y * 0.27), 2.5, Color(0.75, 0.6, 0.4))
+			draw_line(Vector2(x, 6 if k % 2 == 0 else size.y * 0.5), Vector2(x, size.y * 0.5 if k % 2 == 0 else size.y), Color(0.55, 0.4, 0.22), 2.0)
+			draw_circle(Vector2(x + 10, size.y * 0.27), 2.5, Color(0.95, 0.85, 0.6))
 			x += w
 			k += 1

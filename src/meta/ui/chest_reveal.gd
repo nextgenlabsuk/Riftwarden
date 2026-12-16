@@ -29,7 +29,7 @@ func open(registry: CardRegistry, profile: PlayerProfile, chest_type: String, co
 	box.alignment = BoxContainer.ALIGNMENT_CENTER
 	box.add_theme_constant_override("separation", 12)
 	_panel.add_child(box)
-	var title := MenuTheme.label(ChestSystem.chest_name(chest_type), MenuTheme.FONT_HUGE, MenuTheme.GOLD_LIGHT)
+	var title := MenuTheme.label(ChestSystem.chest_name(chest_type), MenuTheme.FONT_HUGE, MenuTheme.HEADER)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(title)
 	var art := CenterContainer.new()
@@ -40,7 +40,7 @@ func open(registry: CardRegistry, profile: PlayerProfile, chest_type: String, co
 	var gold_row := HBoxContainer.new()
 	gold_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	gold_row.add_child(MenuIcon.new("gold", MenuTheme.GOLD_LIGHT, 28))
-	var gold := MenuTheme.label("+%s gold" % MenuTheme.thousands(int(contents.get("gold", 0))), MenuTheme.FONT_TITLE, MenuTheme.GOLD_LIGHT)
+	var gold := MenuTheme.title("+%s gold" % MenuTheme.thousands(int(contents.get("gold", 0))), MenuTheme.FONT_TITLE, MenuTheme.GOLD_LIGHT)
 	gold.name = "Gold"
 	gold_row.add_child(gold)
 	box.add_child(gold_row)

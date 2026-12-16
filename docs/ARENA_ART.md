@@ -109,3 +109,25 @@ flat green and run `godot --headless --path . -s res://tools/import_unit_art.gd`
 - Units without art keep their procedural figure.
 
 Integrated so far: `ig_tinkerer_pip`, `vw_sporeling`, `ac_bellringer`.
+
+## Bright "Vibrant Tower Arena" palette and stage looks
+
+The menus, HUD and arena use a bright daytime palette: meadow green `#8AC946`,
+warm sand/stone `#D8B77C`, sky/water blue `#57C4E5`, violet magic `#B45CFF`,
+gold/amber highlights and dark ink outlines `#2B241B` (`MenuTheme`,
+`OrnateStyle`, `CardArenaHud`). Panels are parchment with ink text; light
+text (titles, buttons) gets the ink outline.
+
+Each world stage has its own arena look in `StageLook`
+(`src/cards/presentation/stage_look.gd`): grass, path, kerb, cliff, tree,
+water, accent and gate colours, a matching sky, and a list of props.
+`CardArena` applies it before building `SkyIsleView`. Every stage has two
+streams from spring ponds that spill off the island as waterfalls, with a
+stone bridge where each crosses the path, lamp posts with bunting at the
+board, and banners at the portal and gate. Stages differ by their landmarks:
+crystals and an archway (Shattered Crossing), spinning gears (Cogspire
+Foundries), giant mushrooms (Sporewood Thicket), floating-gem obelisks
+(Abyssal Vaults) and sun pillars (Dawnspire Citadel).
+
+Custom addition (presentation only): StageLook and the stage props. The
+simulation, routes and board never read them.

@@ -173,7 +173,7 @@ func _build_content() -> void:
 	var close_row := HBoxContainer.new()
 	identity.add_child(close_row)
 	close_row.add_child(FactionEmblem.new(faction, 40))
-	var faction_label := MenuTheme.label(faction, MenuTheme.FONT_SMALL + 2, MenuTheme.faction_color(faction).lightened(0.3))
+	var faction_label := MenuTheme.label(faction, MenuTheme.FONT_SMALL + 2, MenuTheme.faction_color(faction).darkened(0.35))
 	faction_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	close_row.add_child(faction_label)
 	var close_button := Button.new()
@@ -223,7 +223,7 @@ func _build_content() -> void:
 
 	var lore := CardText.lore(card_id)
 	if not lore.is_empty():
-		var lore_label := MenuTheme.wrapped(lore, MenuTheme.FONT_BODY - 1, Color(0.85, 0.82, 0.72))
+		var lore_label := MenuTheme.wrapped(lore, MenuTheme.FONT_BODY - 1, MenuTheme.TEXT_DIM)
 		lore_label.name = "Lore"
 		box.add_child(lore_label)
 
@@ -235,7 +235,7 @@ func _build_content() -> void:
 	box.add_child(MenuTheme.heading("Stats by merge rank · Lv %d" % card_level()))
 	var rank_row := HBoxContainer.new()
 	box.add_child(rank_row)
-	_rank_label = MenuTheme.label("Rank 1", MenuTheme.FONT_TITLE, MenuTheme.GOLD_LIGHT)
+	_rank_label = MenuTheme.label("Rank 1", MenuTheme.FONT_TITLE, MenuTheme.HEADER)
 	_rank_label.custom_minimum_size.x = 120
 	rank_row.add_child(_rank_label)
 	_slider = HSlider.new()
@@ -294,7 +294,7 @@ func _level_summary(card_id: String, rarity: String) -> Control:
 	box.add_theme_constant_override("separation", 4)
 	var row := HBoxContainer.new()
 	box.add_child(row)
-	var level_label := MenuTheme.label("Lv %d" % level, MenuTheme.FONT_TITLE, MenuTheme.GOLD_LIGHT)
+	var level_label := MenuTheme.label("Lv %d" % level, MenuTheme.FONT_TITLE, MenuTheme.HEADER)
 	level_label.name = "Level"
 	row.add_child(level_label)
 	var copies_text := "Max level" if needed <= 0 else "Cards: %d/%d to upgrade" % [profile.copies(card_id), needed]
@@ -321,14 +321,14 @@ func _upgrade_panel(card_id: String, rarity: String) -> Control:
 	text.add_theme_constant_override("separation", 4)
 	row.add_child(text)
 	if CardProgression.is_max(level):
-		text.add_child(MenuTheme.label("Lv %d · maximum level" % level, MenuTheme.FONT_BODY, MenuTheme.GOLD_LIGHT))
+		text.add_child(MenuTheme.label("Lv %d · maximum level" % level, MenuTheme.FONT_BODY, MenuTheme.HEADER))
 		text.add_child(MenuTheme.wrapped("+%d%% damage and +%d%% attack speed from levels" % [
 			roundi((CardStats.level_damage_multiplier(level) - 1.0) * 100.0), roundi((CardStats.level_speed_multiplier(level) - 1.0) * 100.0)],
 			MenuTheme.FONT_SMALL, MenuTheme.TEXT_DIM))
 		return panel
 	var cards := CardProgression.cards_needed(rarity, level)
 	var gold := CardProgression.gold_needed(rarity, level)
-	text.add_child(MenuTheme.label("Lv %d  →  Lv %d" % [level, level + 1], MenuTheme.FONT_BODY + 2, MenuTheme.GOLD_LIGHT))
+	text.add_child(MenuTheme.label("Lv %d  →  Lv %d" % [level, level + 1], MenuTheme.FONT_BODY + 2, MenuTheme.HEADER))
 	var cost := MenuTheme.label("Cost: %d cards + %s gold" % [cards, MenuTheme.thousands(gold)], MenuTheme.FONT_SMALL + 1, MenuTheme.TEXT)
 	cost.name = "UpgradeCost"
 	text.add_child(cost)
@@ -359,7 +359,7 @@ func _fill_rank_table(level: int) -> void:
 		_rank_table.remove_child(child)
 		child.queue_free()
 	for title: String in ["Rank", "Damage", "Speed", "DPS"]:
-		var head := MenuTheme.label(title, MenuTheme.FONT_SMALL, MenuTheme.GOLD)
+		var head := MenuTheme.label(title, MenuTheme.FONT_SMALL, MenuTheme.HEADER)
 		head.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		_rank_table.add_child(head)
 	for r in range(CardStats.MIN_RANK, CardStats.MAX_RANK + 1):
