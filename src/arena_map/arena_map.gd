@@ -24,6 +24,7 @@ signal map_loaded
 
 const DEFAULT_MAP: String = "res://data/arenas/enchanted_courtyard.json"
 ## Directions the corner texture joins before rotation: down and right.
+const GRASS_OVERDRAW: float = 2000.0
 const CORNER_BASE_DIRS: Array[Vector2] = [Vector2.DOWN, Vector2.RIGHT]
 
 @export_file("*.json") var map_json_path: String = DEFAULT_MAP
@@ -32,7 +33,7 @@ const CORNER_BASE_DIRS: Array[Vector2] = [Vector2.DOWN, Vector2.RIGHT]
 @export var fit_camera: bool = true
 
 @export_group("Art")
-## Tiled over the whole viewport, behind everything (outside the arena).
+## Tiled behind everything (outside the arena), past the viewport's edges.
 @export var grass_texture: Texture2D = null:
 	set(value):
 		grass_texture = value
@@ -89,6 +90,7 @@ const CORNER_BASE_DIRS: Array[Vector2] = [Vector2.DOWN, Vector2.RIGHT]
 	set(value):
 		show_ui_zones = value
 		queue_redraw()
+## Slot "row,col" labels and the Portal / Gate captions.
 @export var show_slot_labels: bool = true:
 	set(value):
 		show_slot_labels = value
@@ -316,7 +318,8 @@ func _fit_camera() -> void:
 
 func _draw() -> void:
 	var arena := get_arena_rect()
-	_draw_area(Rect2(Vector2.ZERO, map_size), grass_texture, Color("#8ac946"))
+	# Grass runs well past the map so a zoomed-out camera never sees an edge.
+	_draw_area(Rect2(Vector2.ZERO, map_size).grow(GRASS_OVERDRAW), grass_texture, Color("#8ac946"))
 	_draw_border(arena)
 	_draw_area(arena, courtyard_texture, Color("#9fd45e"))
 	_draw_road()
@@ -441,7 +444,8 @@ func _draw_portal_placeholder(at: Vector2) -> void:
 	draw_circle(at, radius - 14.0, Color("#6a2fb8"))
 	draw_circle(at, radius - 24.0, Color("#b45cff"))
 	draw_circle(at, radius - 36.0, Color("#e9d2ff"))
-	_draw_caption("Portal", at + Vector2(0, radius + 4.0))
+	if show_slot_labels:
+		_draw_caption("Portal", at + Vector2(0, radius + 4.0))
 
 
 func _draw_gate_placeholder(at: Vector2) -> void:
@@ -455,7 +459,8 @@ func _draw_gate_placeholder(at: Vector2) -> void:
 	for i in 4:
 		var x := rect.position.x + 4.0 + i * (gate_size.x - 8.0) / 3.5
 		draw_rect(Rect2(x, rect.position.y - 10.0, 14.0, 14.0), Color("#8f8778"), true)
-	_draw_caption("Gate", at + Vector2(0, gate_size.y * 0.5 + 4.0))
+	if show_slot_labels:
+		_draw_caption("Gate", at + Vector2(0, gate_size.y * 0.5 + 4.0))
 
 
 ## The gate's hearts, in a row just inside the arena to the gate's left.

@@ -1,0 +1,117 @@
+class_name ArenaFx2D
+extends Node2D
+## 2D battle effects over the ArenaMap: projectiles, bursts, floating text,
+## beams, plus the persistent marks the board shows each frame (star and
+## ward tiles, stunned and webbed tiles, tethers and road hazards).
+
+## Persistent marks, replaced every sync: [{"at": Vector2, "r": float, "color": Color, "fill": bool}]
+var rings: Array[Dictionary] = []
+## [{"a": Vector2, "b": Vector2, "color": Color}]
+var lines: Array[Dictionary] = []
+
+var _spin: float = 0.0
+
+
+func set_marks(new_rings: Array[Dictionary], new_lines: Array[Dictionary]) -> void:
+	rings = new_rings
+	lines = new_lines
+	queue_redraw()
+
+
+func _process(delta: float) -> void:
+	_spin = fmod(_spin + delta * 1.5, TAU)
+	if not rings.is_empty() or not lines.is_empty():
+		queue_redraw()
+
+
+func _draw() -> void:
+	for ring in rings:
+		var at: Vector2 = ring["at"]
+		var r: float = ring["r"]
+		var colour: Color = ring["color"]
+		if bool(ring.get("fill", false)):
+			draw_circle(at, r, colour)
+		else:
+			draw_arc(at, r, _spin, _spin + TAU * 0.8, 24, colour, 4.0)
+	for line in lines:
+		draw_line(line["a"] as Vector2, line["b"] as Vector2, line["color"] as Color, 3.0)
+
+
+## A glowing ball flying from `from` to `to`; `arc` lifts it into a lob.
+func projectile(from: Vector2, to: Vector2, colour: Color, arc: float = 0.0, size: float = 7.0) -> Node2D:
+	var dot := _Shape.new()
+	dot.radius = size
+	dot.colour = colour
+	dot.position = from
+	add_child(dot)
+	var duration := clampf(from.distance_to(to) / 900.0, 0.08, 0.35)
+	var tween := dot.create_tween()
+	tween.tween_method(func(t: float) -> void:
+		dot.position = from.lerp(to, t) + Vector2(0, -sin(t * PI) * arc), 0.0, 1.0, duration)
+	tween.tween_callback(dot.queue_free)
+	return dot
+
+
+## An expanding, fading ring.
+func burst(at: Vector2, radius: float, colour: Color) -> void:
+	var ring := _Shape.new()
+	ring.radius = radius
+	ring.colour = colour
+	ring.ring = true
+	ring.position = at
+	ring.scale = Vector2(0.3, 0.3)
+	add_child(ring)
+	var tween := ring.create_tween().set_parallel()
+	tween.tween_property(ring, "scale", Vector2.ONE, 0.35)
+	tween.tween_property(ring, "modulate:a", 0.0, 0.4)
+	tween.chain().tween_callback(ring.queue_free)
+
+
+## A straight beam that fades out.
+func beam(a: Vector2, b: Vector2, colour: Color, lifetime: float = 0.3, width: float = 6.0) -> void:
+	var node := _Shape.new()
+	node.colour = colour
+	node.line_to = b - a
+	node.radius = width
+	node.position = a
+	add_child(node)
+	var tween := node.create_tween()
+	tween.tween_property(node, "modulate:a", 0.0, lifetime)
+	tween.tween_callback(node.queue_free)
+
+
+func float_text(at: Vector2, text: String, colour: Color) -> void:
+	var label := Label.new()
+	label.text = text
+	label.add_theme_font_size_override("font_size", 18)
+	label.add_theme_color_override("font_color", colour)
+	label.add_theme_color_override("font_outline_color", Color("#2b241b"))
+	label.add_theme_constant_override("outline_size", 6)
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.size = Vector2(220, 30)
+	label.position = at - Vector2(110, 15)
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(label)
+	var tween := label.create_tween().set_parallel()
+	tween.tween_property(label, "position:y", label.position.y - 36.0, 0.9)
+	tween.tween_property(label, "modulate:a", 0.0, 0.9).set_delay(0.4)
+	tween.chain().tween_callback(label.queue_free)
+
+
+class _Shape:
+	extends Node2D
+	var radius: float = 6.0
+	var colour: Color = Color.WHITE
+	var ring: bool = false
+	var line_to: Vector2 = Vector2.ZERO
+
+	func _draw() -> void:
+		if line_to != Vector2.ZERO:
+			draw_line(Vector2.ZERO, line_to, colour, radius)
+			draw_line(Vector2.ZERO, line_to, Color(1, 1, 1, 0.7), radius * 0.35)
+		elif ring:
+			draw_arc(Vector2.ZERO, radius, 0, TAU, 32, colour, 5.0)
+		else:
+			draw_circle(Vector2.ZERO, radius + 2.0, Color("#2b241b"))
+			draw_circle(Vector2.ZERO, radius, colour)
+			draw_circle(Vector2(-radius * 0.3, -radius * 0.3), radius * 0.35, Color(1, 1, 1, 0.8))
