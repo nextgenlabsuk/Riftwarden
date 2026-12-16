@@ -83,3 +83,23 @@ gap between the roads is only 568 px. Left as supplied; fix in the JSON by
 narrowing `slot_spacing_px`/`tile_size_px` or moving the right road out.
 
 Screenshot: `godot --path . --resolution 720x1280 -s res://tests/visual/capture_arena_map.gd -- --out=<png> [--art] [--debug]` (needs xvfb).
+
+## Battle top section (approach scenery and top bar)
+
+Above the track the battle paints the Shattered Crossing from Luke's battle
+mockup (`assets/ui/source/battle_mockup.png`, cleaned by
+`tools/build_battle_approach.py` into `assets/ui/battle/approach_crossing.jpg`).
+`ApproachScenery` sits the picture on the track's frame and stretches it a
+little wider than the frame, so tall and wide phones see scenery to every edge.
+
+Custom addition (presentation only): the next enemies to spawn walk down the
+painted path (`CardWaveRunner.upcoming()` gives their spawn times), fading out
+where the path meets the track as the real enemy leaves the portal. Spawning,
+the road and timings are unchanged.
+
+The top bar is one row: hearts | WAVE X / Y · STAGE with the boss bar and the
+wave timer under it | 1x / 2x and Pause (Resume, Leave battle). 2x runs the
+same fixed simulation steps twice as fast. The unit card opens on the left
+under the bar; an empty tile, the scenery or Escape closes it, and Escape
+pauses when no card is open. Rising captions never overlap: a repeat over the
+same spot is dropped and at most two stack.

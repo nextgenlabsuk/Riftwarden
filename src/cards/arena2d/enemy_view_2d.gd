@@ -38,6 +38,8 @@ var _time: float = 0.0
 ## Attack pose: offset along the facing, set by a tween in play_attack().
 var lunge: float = 0.0
 var _sprite: bool = false
+## False for the approach preview figures (no health bar).
+var show_health: bool = true
 
 
 func setup(enemy: CardEnemy) -> EnemyView2D:
@@ -51,6 +53,31 @@ func setup(enemy: CardEnemy) -> EnemyView2D:
 	_base = Color.WHITE if _sprite else Color(CardEnemyView.FAMILY_COLORS.get(family, (CardEnemyView.KIND_LOOKS.get(kind, CardEnemyView.KIND_LOOKS["normal"]) as Array)[0]))
 	_tint = _base
 	return self
+
+
+## A preview figure walking the approach path (ApproachScenery): no battle
+## enemy behind it, so no health bar.
+func setup_preview(enemy_type: String, enemy_kind: String, hovering: bool) -> EnemyView2D:
+	enemy_id = 0
+	kind = enemy_kind
+	type_id = enemy_type
+	hovers = hovering
+	show_health = false
+	_sprite = EnemyArt.has(type_id)
+	var family := CardEnemyView.figure_family(type_id, kind)
+	_base = Color.WHITE if _sprite else Color(CardEnemyView.FAMILY_COLORS.get(family, (CardEnemyView.KIND_LOOKS.get(kind, CardEnemyView.KIND_LOOKS["normal"]) as Array)[0]))
+	_tint = _base
+	queue_redraw()
+	return self
+
+
+## Moves a preview figure, bobbing and turning like a walking enemy.
+func walk_to(at: Vector2, heading: Vector2) -> void:
+	if at.distance_to(position) > 0.05:
+		_walk += 0.35
+	position = at
+	facing = EnemyFacing.from_vector(heading, facing)
+	queue_redraw()
 
 
 func has_sprite() -> bool:
@@ -201,6 +228,8 @@ func _draw_body() -> void:
 
 
 func _draw_health_bar(y: float, width: float) -> void:
+	if not show_health:
+		return
 	var bar := Rect2(-width * 0.5, y, width, 7.0)
 	draw_rect(bar.grow(2.0), INK, true)
 	draw_rect(bar, Color("#5a1d1d"), true)

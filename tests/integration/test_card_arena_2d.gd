@@ -160,3 +160,94 @@ func test_units_with_painted_art_stand_as_full_body_sprites() -> void:
 	assert_eq(pip_view.direction, "up_right", "eight directions, not a mirror")
 	pip_view._process(UnitView2D.FACE_HOLD + 0.1)
 	assert_eq(pip_view.direction, "down", "turns back after a moment")
+
+
+func test_top_bar_is_one_row_that_never_overlaps() -> void:
+	arena._sync_all()
+	await wait_frames(2)
+	var lives := (arena.hud.find_child("LivesPanel", true, false) as Control).get_global_rect()
+	var banner := (arena.hud.find_child("WaveBanner", true, false) as Control).get_global_rect()
+	var controls := (arena.hud.find_child("BattleControls", true, false) as Control).get_global_rect()
+	assert_true(lives.position.x < banner.position.x and banner.end.x < controls.position.x, "hearts | banner | speed and pause")
+	assert_false(lives.intersects(banner) or banner.intersects(controls), "no overlap")
+	var title := (arena.hud.find_child("WaveLabel", true, false) as Label).text
+	assert_eq(title, "WAVE 0 / 30")
+	assert_eq((arena.hud.find_child("StageLabel", true, false) as Label).text, "SHATTERED CROSSING")
+
+
+func test_speed_toggle_and_pause() -> void:
+	assert_eq(arena.speed, 1.0)
+	arena.toggle_speed()
+	assert_eq(arena.speed, 2.0)
+	assert_eq(arena.hud.get_speed_text(), "2x")
+	arena.toggle_speed()
+	assert_eq(arena.hud.get_speed_text(), "1x")
+	arena.set_process(true)
+	arena.set_paused(true)
+	assert_true(arena.hud.is_paused_shown(), "the pause panel opens")
+	var countdown := arena.waves.countdown
+	await wait_frames(5)
+	assert_eq(arena.waves.countdown, countdown, "nothing moves while paused")
+	assert_not_null(arena.hud.find_child("LeaveBattle", true, false), "Leave battle lives in the pause panel")
+	arena.set_paused(false)
+	assert_false(arena.hud.is_paused_shown())
+	await wait_frames(5)
+	assert_true(arena.waves.countdown < countdown, "runs again after Resume")
+	arena.set_process(false)
+
+
+func test_unit_card_sits_under_the_top_bar_and_closes() -> void:
+	arena.battle.add_unit("ig_tinkerer_pip", 7)
+	arena.tap_tile(7)
+	await wait_frames(2)
+	var card := arena.hud.get_unit_card()
+	assert_true(card.visible, "tapping a unit opens its card")
+	var rect := card.get_global_rect()
+	for part in ["LivesPanel", "WaveBanner", "TimerPill", "BattleControls"]:
+		var other := (arena.hud.find_child(part, true, false) as Control).get_global_rect()
+		assert_false(rect.intersects(other), "the card stays clear of %s" % part)
+	arena.hud.show_toast("Wave 3")
+	await wait_frames(1)
+	assert_false(arena.hud.toast.get_global_rect().intersects(rect), "the wave message moves beside the card")
+	arena.tap_tile(3)
+	assert_false(card.visible, "an empty tile closes it")
+	arena.tap_tile(7)
+	assert_true(card.visible)
+	var escape := InputEventAction.new()
+	escape.action = "ui_cancel"
+	escape.pressed = true
+	arena._unhandled_input(escape)
+	assert_false(card.visible, "Escape closes it")
+	assert_false(arena.paused, "and does not pause while a card was open")
+	arena.tap_screen(Vector2(360, 300))
+	assert_false(card.visible, "a tap on the scenery keeps it closed")
+
+
+func test_captions_never_stack_on_each_other() -> void:
+	var at := Vector2(300, 600)
+	for i in 3:
+		arena.fx.float_text(at, "Thorn Lunge", Color.WHITE)
+	assert_eq(arena.fx.live_captions().size(), 1, "the same caption over the same spot shows once")
+	for words in ["Miss", "Crit!", "Haste!"]:
+		arena.fx.float_text(at, words, Color.WHITE)
+	var captions := arena.fx.live_captions()
+	assert_eq(captions.size(), 2, "at most two in one spot, the rest dropped")
+	for i in captions.size():
+		for j in range(i + 1, captions.size()):
+			assert_true(absf(captions[i].position.y - captions[j].position.y) >= 24.0, "stacked apart, not on top")
+
+
+func test_approach_scenery_and_enemy_preview() -> void:
+	assert_not_null(arena.approach.texture, "the painted crossing is loaded")
+	var frame := arena.map.get_arena_rect().grow(arena.map.border_width)
+	assert_almost_eq(arena.approach.origin.y + arena.approach.drawn_size().y, frame.position.y, 0.5, "sits on the track's frame")
+	assert_true(arena.approach.path_point(1.0).distance_to(Vector2(arena.approach.path_point(1.0).x, frame.position.y)) < 2.0,
+		"the path reaches the top of the track")
+	# Countdown: the first enemy of wave 1 waits at the gate once it is near.
+	arena.waves.countdown = 3.0
+	arena._sync_all()
+	assert_true(arena.approach.preview_count() >= 1, "upcoming enemies show on the path")
+	var upcoming := arena.waves.upcoming(3)
+	assert_eq(str(upcoming[0]["enemy"]), str(arena.waves.plan(1)[0]["enemy"]), "the preview is the next wave's plan")
+	assert_almost_eq(float(upcoming[0]["eta"]), 3.0, 0.001)
+	assert_true(float(upcoming[1]["eta"]) > 3.0, "later enemies come later")

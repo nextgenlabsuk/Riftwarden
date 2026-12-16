@@ -10,7 +10,13 @@ extends Node2D
 ## the presentation is 2D.
 ##
 ## Input: tap a unit to select it, then tap a glowing twin (same card, same
-## rank) to merge, or drag one unit onto its twin.
+## rank) to merge, or drag one unit onto its twin. Tapping an empty tile or
+## the scenery, or pressing Escape, closes the unit card; with no card open,
+## Escape pauses. 1x / 2x runs the simulation at double speed (custom
+## addition: presentation of the same fixed steps, results are unchanged).
+##
+## Above the track, ApproachScenery paints the Shattered Crossing and walks
+## the next enemies down its path before they spawn.
 
 signal finished(victory: bool)
 
@@ -43,6 +49,10 @@ var random_seed: int = 0
 var selected_tile: int = -1
 ## Tile of the unit being dragged, or -1 (its twins glow while held).
 var drag_tile: int = -1
+## Simulation speed: 1.0 or 2.0 (the HUD's 1x / 2x toggle).
+var speed: float = 1.0
+var paused: bool = false
+var approach: ApproachScenery
 
 @onready var map: ArenaMap = $Map
 @onready var camera: Camera2D = $Camera
@@ -59,6 +69,7 @@ var _last_target: Dictionary = {}  # unit_id -> enemy_id of its latest attack
 var _shown_selection: int = -2
 var _shown_rank: int = -1
 var _ability_text_at: Dictionary = {}  # unit_id -> battle time of its last ability caption
+var _preview_info: Dictionary = {}  # enemy id -> {"kind", "hovers"} for the approach preview
 
 
 func _ready() -> void:
@@ -90,6 +101,11 @@ func _ready() -> void:
 	map.show_slot_labels = false
 	map.camera.enabled = false
 	camera.make_current()
+	approach = ApproachScenery.new()
+	add_child(approach)
+	move_child(approach, map.get_index() + 1)
+	var frame := map.get_arena_rect().grow(map.border_width)
+	approach.place(frame.position.y, frame.get_center().x, frame.size.x + 100.0)
 	# Enemies further down the screen draw in front (sprites overlap on corners).
 	enemy_layer.y_sort_enabled = true
 
@@ -114,8 +130,6 @@ func _ready() -> void:
 	waves.wave_started.connect(_on_wave_started)
 	waves.all_waves_cleared.connect(func() -> void: _end(true))
 	hud.set_stage_name(str(stage.get("name", "")))
-	if profile != null:
-		hud.set_player(profile.trophies, profile.gold, profile.highest_stage + 1)
 
 	hud.summon_pressed.connect(summon)
 	hud.begin_wave_pressed.connect(waves.begin_now)
@@ -125,13 +139,18 @@ func _ready() -> void:
 	hud.input_surface.drag_started.connect(begin_drag_screen)
 	hud.play_again_pressed.connect(_play_again)
 	hud.menu_pressed.connect(_back_to_menu)
+	hud.speed_pressed.connect(toggle_speed)
+	hud.pause_pressed.connect(func() -> void: set_paused(true))
+	hud.resume_pressed.connect(func() -> void: set_paused(false))
 	get_viewport().size_changed.connect(refit_camera)
 	refit_camera()
 	_sync_all()
 
 
 func _process(delta: float) -> void:
-	_accumulator = minf(_accumulator + delta, STEP * 8.0)
+	if paused:
+		return
+	_accumulator = minf(_accumulator + delta * speed, STEP * 8.0 * speed)
 	while _accumulator >= STEP:
 		_accumulator -= STEP
 		advance_step()
@@ -166,6 +185,35 @@ func refit_camera() -> void:
 
 # --- Player actions ----------------------------------------------------------
 
+## 1x <-> 2x.
+func toggle_speed() -> void:
+	speed = 1.0 if speed > 1.0 else 2.0
+	hud.set_speed(speed)
+
+
+func set_paused(value: bool) -> void:
+	if _ended:
+		value = false
+	paused = value
+	hud.show_pause(value)
+
+
+## Closes the unit card (Escape, or a tap on nothing).
+func close_unit_card() -> void:
+	selected_tile = -1
+	drag_tile = -1
+	_sync_all()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("ui_cancel"):
+		if selected_tile >= 0:
+			close_unit_card()
+		else:
+			set_paused(not paused)
+		get_viewport().set_input_as_handled()
+
+
 ## The Summon button: a random deck unit on a random empty tile.
 func summon() -> CardUnit:
 	if _ended:
@@ -181,6 +229,8 @@ func summon() -> CardUnit:
 
 func tap_screen(screen_position: Vector2) -> void:
 	drag_tile = -1
+	if paused:
+		return
 	tap_tile(screen_to_tile(screen_position))
 
 
@@ -332,6 +382,23 @@ func _sync_all() -> void:
 		if enemy_view != null and enemy.alive:
 			enemy_view.sync(enemy, enemy_position(enemy), track_heading(enemy.progress))
 	_sync_marks()
+	_sync_approach()
+
+
+func _sync_approach() -> void:
+	var entries: Array[Dictionary] = []
+	if not _ended:
+		for entry in waves.upcoming(ApproachScenery.MAX_PREVIEWS):
+			var id := str(entry["enemy"])
+			if not _preview_info.has(id):
+				var data := world.get_enemy(id)
+				var is_boss := data.is_empty()
+				var traits := data.get("traits", {}) as Dictionary
+				_preview_info[id] = {"kind": CardEnemy.KIND_BOSS if is_boss else str(data.get("kind", CardEnemy.KIND_NORMAL)),
+					"hovers": bool(traits.get("hover", false))}
+			var info := _preview_info[id] as Dictionary
+			entries.append({"enemy": id, "eta": entry["eta"], "kind": info["kind"], "hovers": info["hovers"]})
+	approach.set_upcoming(entries)
 
 
 func _selection_changed() -> bool:
@@ -536,6 +603,7 @@ func _end(victory: bool) -> void:
 	if _ended:
 		return
 	_ended = true
+	set_paused(false)
 	var detail := "Waves cleared: %d / %d" % [waves.wave if victory else maxi(waves.wave - 1, 0), waves.wave_count]
 	if profile != null:
 		var trophy_change := world.win_trophies() if victory else world.loss_trophies()

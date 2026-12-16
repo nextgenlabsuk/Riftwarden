@@ -31,6 +31,8 @@ var countdown: float = 12.0
 var _queue: Array[Dictionary] = []
 var _spawn_timer: float = 0.0
 var _last_state: WaveState = WaveState.WAVE_PENDING
+var _next_plan: Array[Dictionary] = []
+var _next_plan_wave: int = -1
 
 
 ## `stage_id` picks the world stage (default: the first). `waves` overrides
@@ -248,6 +250,34 @@ func _step_phase(delta: float) -> void:
 				else:
 					phase = Phase.BETWEEN
 					countdown = float(world.waves.get("break_sec", 5.0))
+
+
+## The next `limit` enemies to come, soonest first, as {"enemy": id,
+## "eta": seconds until it spawns}: the queue while a wave spawns, or the
+## next wave's plan during the countdown. For the approach preview.
+func upcoming(limit: int = 6) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var entries: Array[Dictionary] = []
+	var eta := 0.0
+	match phase:
+		Phase.SPAWNING:
+			entries = _queue
+			eta = maxf(_spawn_timer, 0.0)
+		Phase.PREPARING, Phase.BETWEEN:
+			if wave >= wave_count:
+				return out
+			if _next_plan_wave != wave + 1:
+				_next_plan_wave = wave + 1
+				_next_plan = plan(wave + 1)
+			entries = _next_plan
+			eta = maxf(countdown, 0.0)
+		_:
+			return out
+	for i in mini(entries.size(), limit):
+		if i > 0:
+			eta += float(entries[i].get("delay", 0.0))
+		out.append({"enemy": str(entries[i]["enemy"]), "eta": eta})
+	return out
 
 
 func _start_next_wave() -> void:

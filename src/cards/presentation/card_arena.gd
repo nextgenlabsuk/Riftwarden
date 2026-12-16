@@ -108,8 +108,6 @@ func _ready() -> void:
 	battle.boss_healed.connect(_on_boss_healed)
 	waves.wave_started.connect(_on_wave_started)
 	hud.set_stage_name(str(stage.get("name", "")))
-	if profile != null:
-		hud.set_player(profile.trophies, profile.gold, profile.highest_stage + 1)
 	waves.all_waves_cleared.connect(func() -> void: _end(true))
 
 	hud.summon_pressed.connect(summon)

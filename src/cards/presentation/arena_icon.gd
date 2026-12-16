@@ -1,6 +1,7 @@
 class_name ArenaIcon
 extends Control
-## Drawn icons for the arena HUD (skull, clock, plus, mana crystal), drawn as
+## Drawn icons for the arena HUD (skull, clock, plus, pause, play, fast
+## forward, mana crystal), drawn as
 ## shapes because the web build's font has no symbol glyphs.
 
 var kind: String = "mana"
@@ -41,6 +42,19 @@ func _draw() -> void:
 			draw_circle(c, r * 0.85, color)
 			draw_line(c + Vector2(-r * 0.5, 0), c + Vector2(r * 0.5, 0), Color.WHITE, maxf(r * 0.28, 2.0))
 			draw_line(c + Vector2(0, -r * 0.5), c + Vector2(0, r * 0.5), Color.WHITE, maxf(r * 0.28, 2.0))
+		"pause":
+			for x: float in [-0.32, 0.32]:
+				var bar := Rect2(c + Vector2(r * x - r * 0.17, -r * 0.62), Vector2(r * 0.34, r * 1.24))
+				draw_rect(bar.grow(1.5), outline)
+				draw_rect(bar, color)
+		"play", "fast":
+			var tips := PackedFloat32Array([0.0]) if kind == "play" else PackedFloat32Array([-0.42, 0.42])
+			for x: float in tips:
+				var o := c + Vector2(r * x, 0)
+				var w := r * (0.9 if kind == "play" else 0.62)
+				var tri := PackedVector2Array([o + Vector2(-w * 0.55, -w * 0.8), o + Vector2(w * 0.75, 0), o + Vector2(-w * 0.55, w * 0.8)])
+				draw_colored_polygon(tri, color)
+				draw_polyline(tri + PackedVector2Array([tri[0]]), outline, maxf(r * 0.08, 1.2), true)
 		_:  # mana crystal
 			var outer := PackedVector2Array([c + Vector2(0, -r), c + Vector2(r * 0.62, -r * 0.35), c + Vector2(r * 0.5, r * 0.55),
 				c + Vector2(0, r), c + Vector2(-r * 0.5, r * 0.55), c + Vector2(-r * 0.62, -r * 0.35)])

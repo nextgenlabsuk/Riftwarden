@@ -1,6 +1,8 @@
 extends SceneTree
 ## Renders the 2D card battle (ArenaMap) mid-fight and saves a PNG.
 ## Usage: godot --path . --resolution WxH -s res://tests/visual/capture_arena_2d.gd -- --out=<file.png> [--wave=N] [--stage=id] [--landscape]
+##     [--fight=STEPS] (30 a second of fighting before the shot; fewer catches
+##     the wave still spawning, with its next enemies on the approach path)
 
 
 func _initialize() -> void:
@@ -13,6 +15,7 @@ func _capture() -> void:
 	var stage_id := ""
 	var landscape := false
 	var select := true
+	var fight_steps := 30 * 9
 	var deck_arg := ""
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--out="):
@@ -23,6 +26,8 @@ func _capture() -> void:
 			stage_id = arg.trim_prefix("--stage=")
 		elif arg.begins_with("--deck="):
 			deck_arg = arg.trim_prefix("--deck=")
+		elif arg.begins_with("--fight="):
+			fight_steps = int(arg.trim_prefix("--fight="))
 		elif arg == "--no-select":
 			select = false
 		elif arg == "--landscape":
@@ -36,7 +41,6 @@ func _capture() -> void:
 		arena.deck = PackedStringArray(deck_arg.split(","))
 	root.add_child(arena)
 	arena.set_process(false)
-	arena.hud.set_player(1250, 3400, 1)
 	for i in 3:
 		await process_frame
 	arena.battle.mana = 2000.0
@@ -65,7 +69,7 @@ func _capture() -> void:
 	var leaks := [0]
 	arena.battle.enemy_killed.connect(func(_e: CardEnemy, _k: CardUnit) -> void: kills[0] += 1)
 	arena.battle.enemy_leaked.connect(func(_e: CardEnemy) -> void: leaks[0] += 1)
-	for i in 30 * 9:
+	for i in fight_steps:
 		arena.advance_step()
 	if arena.waves.is_boss_wave(target_wave):
 		# Play on until the boss is on the track and has used its mechanic.
