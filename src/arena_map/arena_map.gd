@@ -54,6 +54,7 @@ const CORNER_BASE_DIRS: Array[Vector2] = [Vector2.DOWN, Vector2.RIGHT]
 		path_corner_texture = value
 		_art_changed()
 ## Stone border wall, running left to right; tiled around the arena frame.
+## Keep its height equal to border_width so the band is not tiled vertically.
 @export var border_texture: Texture2D = null:
 	set(value):
 		border_texture = value
@@ -80,7 +81,7 @@ const CORNER_BASE_DIRS: Array[Vector2] = [Vector2.DOWN, Vector2.RIGHT]
 		_art_changed()
 
 @export_group("Sizes")
-@export var border_width: float = 14.0
+@export var border_width: float = 30.0
 @export var portal_size: Vector2 = Vector2(110, 110)
 @export var gate_size: Vector2 = Vector2(96, 96)
 @export var heart_size: float = 26.0

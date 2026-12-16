@@ -42,7 +42,13 @@ rows, not 16, and its cells do not line up with the pixel coordinates.
 
 ## Art slots (Inspector → Art)
 
-Every slot falls back to a placeholder shape while empty.
+`scenes/ArenaMap.tscn` ships painted textures for every slot from
+`assets/arena/enchanted_courtyard/`: tiled mossy grass, the same lawn mown for
+the courtyard, sandstone lane straights and corners with engraved lane
+chevrons, a thick mossy stone border wall, a violet rune portal, a stone gateway,
+stone-framed slot pads (one idle, one lit gold when selected) and a crystal
+heart. Every slot falls back to a placeholder shape when its texture is
+cleared.
 
 | Export | Drawn as |
 |---|---|
@@ -50,7 +56,7 @@ Every slot falls back to a placeholder shape while empty.
 | `courtyard_texture` | tiled inside the arena frame |
 | `path_straight_texture` | road, tiled along each segment; art runs **left → right** |
 | `path_corner_texture` | road corner; art joins the **bottom and right** edges (┌), rotated per turn |
-| `border_texture` | stone wall band around the arena; art runs left → right |
+| `border_texture` | stone wall band around the arena, `border_width` thick; art runs left → right, so its height should match `border_width` (30 px) |
 | `portal_texture`, `gate_texture` | Sprite2D on the markers, scaled to `portal_size` / `gate_size` |
 | `slot_empty_texture`, `slot_selected_texture` | slot pads |
 | `heart_texture` | each heart (lost hearts are greyed) |

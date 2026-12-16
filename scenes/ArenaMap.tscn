@@ -1,9 +1,29 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://src/arena_map/arena_map.gd" id="1_map"]
+[ext_resource type="Texture2D" path="res://assets/arena/enchanted_courtyard/grass.png" id="2_grass"]
+[ext_resource type="Texture2D" path="res://assets/arena/enchanted_courtyard/courtyard.png" id="3_courtyard"]
+[ext_resource type="Texture2D" path="res://assets/arena/enchanted_courtyard/path_straight.png" id="4_path_straight"]
+[ext_resource type="Texture2D" path="res://assets/arena/enchanted_courtyard/path_corner.png" id="5_path_corner"]
+[ext_resource type="Texture2D" path="res://assets/arena/enchanted_courtyard/border.png" id="6_border"]
+[ext_resource type="Texture2D" path="res://assets/arena/enchanted_courtyard/portal.png" id="7_portal"]
+[ext_resource type="Texture2D" path="res://assets/arena/enchanted_courtyard/gate.png" id="8_gate"]
+[ext_resource type="Texture2D" path="res://assets/arena/enchanted_courtyard/slot_empty.png" id="9_slot_empty"]
+[ext_resource type="Texture2D" path="res://assets/arena/enchanted_courtyard/slot_selected.png" id="10_slot_selected"]
+[ext_resource type="Texture2D" path="res://assets/arena/enchanted_courtyard/heart.png" id="11_heart"]
 
 [node name="ArenaMap" type="Node2D"]
 script = ExtResource("1_map")
+grass_texture = ExtResource("2_grass")
+courtyard_texture = ExtResource("3_courtyard")
+path_straight_texture = ExtResource("4_path_straight")
+path_corner_texture = ExtResource("5_path_corner")
+border_texture = ExtResource("6_border")
+portal_texture = ExtResource("7_portal")
+gate_texture = ExtResource("8_gate")
+slot_empty_texture = ExtResource("9_slot_empty")
+slot_selected_texture = ExtResource("10_slot_selected")
+heart_texture = ExtResource("11_heart")
 
 [node name="Camera" type="Camera2D" parent="."]
 position = Vector2(360, 640)
