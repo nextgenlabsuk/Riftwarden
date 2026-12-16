@@ -1,7 +1,9 @@
 class_name UnitView2D
 extends Node2D
 ## A unit on an ArenaMap slot. Units with painted art stand on the tile as a
-## full-body sprite (the Home squad pose, else the painted "down" view): a
+## full-body sprite: the 8-direction views when the unit has them (it turns
+## to face each target, then back toward the camera), else the Home squad
+## pose or the painted "down" view, mirrored to face left or right. It has a
 ## ground shadow and faction ring at the feet, an idle breath, a turn to face
 ## whatever they shoot, a lunge with squash and stretch on each attack and a
 ## wobble while stunned. Units without painted art keep the round card
@@ -32,6 +34,12 @@ var kick: float = 0.0:
 var _portrait: Texture2D
 var _body: Texture2D
 var _body_kind: String = ""
+## Current 8-direction view (UnitArt.DIRECTIONS_8) when the unit has them.
+var direction: String = "down"
+var _views_8: Dictionary = {}
+var _face_timer: float = 0.0
+## Seconds a unit keeps looking at its last target before turning back.
+const FACE_HOLD := 1.6
 var _pulse: float = 0.0
 var _time: float = 0.0
 var _kick_dir: Vector2 = Vector2.UP
@@ -44,6 +52,13 @@ func setup(unit: CardUnit) -> UnitView2D:
 	rank = unit.merge_rank
 	name = "Unit_%d" % unit.unit_id
 	_portrait = CardPortraits.get_portrait(card_id)
+	if UnitArt.has_art_8(card_id):
+		for view in UnitArt.DIRECTIONS_8:
+			_views_8[view] = UnitArt.texture_8(card_id, view)
+		_body = _views_8["down"] as Texture2D
+		_body_kind = "dir8"
+		_time = float(unit_id % 7) * 0.9
+		return self
 	_body = UnitArt.hero(card_id)
 	_body_kind = "hero"
 	if _body == null:
@@ -69,8 +84,20 @@ func sync(unit: CardUnit, is_selected: bool, is_twin: bool, is_stunned: bool) ->
 		queue_redraw()
 
 
+## Shows the 8-direction view facing `view` (no-op without 8-direction art).
+func face(view: String) -> void:
+	if _views_8.has(view) and view != direction:
+		direction = view
+		_body = _views_8[view] as Texture2D
+		queue_redraw()
+
+
 func _process(delta: float) -> void:
 	_time += delta
+	if _face_timer > 0.0:
+		_face_timer -= delta
+		if _face_timer <= 0.0:
+			face("down")
 	if twin:
 		_pulse = fmod(_pulse + delta * 4.0, TAU)
 	if twin or _body != null or stunned:
@@ -101,10 +128,13 @@ func play_remove() -> void:
 
 ## Turns toward the target and lunges at it.
 func play_attack(toward: Vector2) -> void:
-	var direction := toward - global_position
-	if absf(direction.x) > 4.0:
-		facing = signf(direction.x)
-	_kick_dir = direction.normalized() if direction.length() > 0.1 else Vector2.UP
+	var aim := toward - global_position
+	if not _views_8.is_empty():
+		face(UnitArt.direction_8(aim))
+		_face_timer = FACE_HOLD
+	elif absf(aim.x) > 4.0:
+		facing = signf(aim.x)
+	_kick_dir = aim.normalized() if aim.length() > 0.1 else Vector2.UP
 	var tween := create_tween()
 	tween.tween_property(self, "kick", 1.0, 0.06).set_ease(Tween.EASE_OUT)
 	tween.tween_property(self, "kick", 0.0, 0.16).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT)
@@ -137,7 +167,11 @@ func _draw_figure() -> void:
 	var size := _body_size()
 	draw_set_transform(feet + lunge + Vector2(wobble, 0), 0.0, Vector2(sx, sy))
 	var rect := Rect2(Vector2(-size.x * 0.5, -size.y), size)
-	if _body_kind == "down":
+	if _body_kind == "dir8":
+		# CANVAS8 square, figure ~200 px tall with its feet on BASELINE8.
+		var k8 := BODY_HEIGHT / 200.0
+		rect = Rect2(Vector2(-UnitArt.CANVAS8 * 0.5, -UnitArt.BASELINE8) * k8, Vector2(UnitArt.CANVAS8, UnitArt.CANVAS8) * k8)
+	elif _body_kind == "down":
 		# CANVAS square with the figure (~360 px tall) standing on BASELINE.
 		var k := BODY_HEIGHT / 360.0
 		rect = Rect2(Vector2(-UnitArt.CANVAS * 0.5, -UnitArt.BASELINE) * k, Vector2(UnitArt.CANVAS, UnitArt.CANVAS) * k)
