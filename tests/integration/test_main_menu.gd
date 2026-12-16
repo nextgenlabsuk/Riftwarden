@@ -54,7 +54,7 @@ func test_five_tabs_switch_pages() -> void:
 	assert_eq(menu.current_tab, menu.tab_index("Shop"))
 
 
-func test_home_lobby_has_badge_featured_unit_rewards_and_play() -> void:
+func test_home_lobby_has_badge_squad_rewards_and_play() -> void:
 	menu.show_tab(menu.tab_index("Home"), false)
 	await wait_frames(1)
 	var home := _tab("Home")
@@ -63,16 +63,56 @@ func test_home_lobby_has_badge_featured_unit_rewards_and_play() -> void:
 	assert_not_null(home.find_child("RewardsPreview", true, false))
 	assert_not_null(home.find_child("PlayButton", true, false))
 	assert_eq(home.find_child("DeckStrip", true, false).get_child_count(), 5)
-	var featured := home.find_child("FeaturedUnit", true, false) as FeaturedUnit
-	assert_eq(featured.card_id(), menu.profile.deck[0])
-	featured.step(1)
-	assert_eq(featured.card_id(), menu.profile.deck[1])
-	featured.step(-2)
-	assert_eq(featured.card_id(), menu.profile.deck[4], "wraps around")
+	var courtyard := menu._courtyard
+	assert_true(courtyard.visible, "the courtyard shows on Home")
+	assert_eq(courtyard.members.size(), 5, "the whole active deck stands in the courtyard")
+	for slot in 5:
+		assert_eq(courtyard.member_at(slot).card_id, menu.profile.deck[slot])
 	assert_eq((menu.find_child("PlayerName", true, false) as Label).text, "Warden")
 	# Shortcuts go to real pages.
 	(home.find_child("ChestsButton", true, false) as Button).pressed.emit()
 	assert_eq(menu.current_tab, menu.tab_index("Shop"))
+
+
+func test_courtyard_squad_follows_the_active_deck() -> void:
+	menu.profile.deck[0] = "ac_hex_scribe"
+	menu.show_tab(menu.tab_index("Home"), false)
+	await wait_frames(1)
+	assert_eq(menu._courtyard.member_at(0).card_id, "ac_hex_scribe", "slot 1 stands centre front")
+	assert_eq(menu._courtyard.member_at(0).art_source(), "hero", "Luke's squad pose is used when it exists")
+	menu.show_tab(menu.tab_index("Shop"), false)
+	assert_false(menu._courtyard.visible, "other tabs hide the courtyard")
+
+
+func test_tapping_a_squad_unit_opens_its_card_and_the_portal_opens_stages() -> void:
+	menu.show_tab(menu.tab_index("Home"), false)
+	await wait_frames(2)
+	# A real click at the centre front unit's chest: it has to get through
+	# the Home page lying over the courtyard.
+	var unit := menu._courtyard.member_at(0)
+	var chest := unit.global_position + (unit.feet - unit.position) - Vector2(0, unit.height * 0.5)
+	_click(chest)
+	await wait_frames(1)
+	var inspector := menu.find_child("UnitInspector", true, false) as UnitInspector
+	assert_not_null(inspector, "the card modal opens")
+	if inspector != null:
+		assert_eq(str(inspector.card["id"]), menu.profile.deck[0])
+		inspector.queue_free()
+	await wait_frames(1)
+	var portal := menu._courtyard.get_node("Portal") as Control
+	_click(portal.get_global_rect().get_center())
+	await wait_frames(1)
+	assert_eq(menu.current_tab, menu.tab_index("Battle"), "the Rift Portal opens stage select")
+
+
+func _click(at: Vector2) -> void:
+	for down: bool in [true, false]:
+		var event := InputEventMouseButton.new()
+		event.button_index = MOUSE_BUTTON_LEFT
+		event.pressed = down
+		event.position = at
+		event.global_position = at
+		menu.get_viewport().push_input(event, true)
 
 
 func test_battle_page_mode_card_event_and_road() -> void:

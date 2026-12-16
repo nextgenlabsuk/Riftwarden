@@ -3,6 +3,9 @@ extends SceneTree
 ## Usage: godot --path . --resolution 1080x1920 -s res://tests/visual/capture_menu.gd --
 ##   --out=<file.png> [--tab=N] [--inspect=<card_id>] [--rank=N] [--filter=<faction>] [--swap=<card_id>]
 ##   [--scope=<faction>] [--reveal=<chest type>] [--scroll=<px>] [--settings] [--quests]
+##   [--mockup]   a new player with Luke's Home mockup squad (Pip, Brute, Hound,
+##                Sporeling, Hex Scribe), 0 trophies, 955 gold, 90 gems
+##   [--tap=<slot>]  tap squad unit <slot> (0..4) on Home, opening its card
 
 
 func _initialize() -> void:
@@ -20,6 +23,8 @@ func _capture() -> void:
 	var reveal := ""
 	var scroll := -1
 	var settings := false
+	var mockup := false
+	var tap := -1
 	var show_quests := false
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--out="):
@@ -40,6 +45,10 @@ func _capture() -> void:
 			reveal = arg.trim_prefix("--reveal=")
 		elif arg == "--settings":
 			settings = true
+		elif arg == "--mockup":
+			mockup = true
+		elif arg.begins_with("--tap="):
+			tap = int(arg.trim_prefix("--tap="))
 		elif arg == "--quests":
 			show_quests = true
 		elif arg.begins_with("--scroll="):
@@ -68,6 +77,14 @@ func _capture() -> void:
 	profile.grant_chest("faction_sunforged")
 	profile.chests[0]["unlock_at"] = now + 5400.0
 	profile.chests[1]["unlock_at"] = now - 10.0
+	if mockup:
+		profile = PlayerProfile.create_new(registry)
+		for id in ["ig_tinkerer_pip", "ig_bellows_brute", "vw_bramble_hound", "vw_sporeling", "ac_hex_scribe"]:
+			profile.add_card(id)
+		profile.deck = PackedStringArray(["ig_tinkerer_pip", "ig_bellows_brute", "vw_bramble_hound", "vw_sporeling", "ac_hex_scribe"])
+		profile.gold = 955
+		profile.gems = 90
+		profile.xp = 32
 	var menu := (load("res://scenes/main_menu.tscn") as PackedScene).instantiate() as MainMenu
 	menu.registry = registry
 	menu.profile = profile
@@ -92,6 +109,10 @@ func _capture() -> void:
 		await process_frame
 		await process_frame
 		(menu._pages[tab].get_node("Scroll") as ScrollContainer).scroll_vertical = scroll
+	if tap >= 0:
+		await process_frame
+		menu._courtyard.member_at(tap).jump()
+		menu.inspect(menu._courtyard.member_at(tap).card_id)
 	if settings:
 		menu.open_settings()
 	if show_quests:
