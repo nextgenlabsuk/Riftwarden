@@ -49,6 +49,8 @@ func test_account_settings_and_xp_round_trip() -> void:
 	profile.player_name = "Skyguard"
 	profile.xp = 175
 	profile.sfx_volume = 0.4
+	profile.music_on = false
+	profile.music_volume = 0.3
 	profile.battery_saver = true
 	var path := "user://test_profile_account.json"
 	assert_true(profile.save(path))
@@ -56,6 +58,8 @@ func test_account_settings_and_xp_round_trip() -> void:
 	assert_eq(loaded.player_name, "Skyguard")
 	assert_eq(loaded.xp, 175)
 	assert_almost_eq(loaded.sfx_volume, 0.4, 0.001)
+	assert_false(loaded.music_on)
+	assert_almost_eq(loaded.music_volume, 0.3, 0.001)
 	assert_true(loaded.battery_saver)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 	# Old saves without these keys get the defaults.

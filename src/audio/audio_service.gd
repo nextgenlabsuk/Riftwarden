@@ -86,6 +86,20 @@ const LAYER_PEAK: float = 0.5
 
 var muted: bool = false
 
+## Background music: Luke's theme (from his Gemini video's soundtrack, cut by
+## ffmpeg to assets/audio/music/main_theme.ogg), looped on the menus and in
+## battle. It has its own on/off and volume, apart from the effects.
+const MUSIC_PATH := "res://assets/audio/music/main_theme.ogg"
+## Music sits under the effects at full volume.
+const MUSIC_BASE_DB: float = -8.0
+const MUSIC_FADE_SEC: float = 1.2
+
+var music_on: bool = true
+var music_volume: float = 0.5
+var sfx_volume: float = 0.8
+var _music: AudioStreamPlayer
+var _music_tween: Tween
+
 var _streams: Dictionary = {}  # event -> AudioStream
 var _players: Array[AudioStreamPlayer] = []
 var _next_player: int = 0
@@ -101,9 +115,66 @@ func _ready() -> void:
 		_streams[event] = _synthesise_layers(LAYERED[event])
 	for i in POOL_SIZE:
 		var player := AudioStreamPlayer.new()
-		player.volume_db = BUS_VOLUME_DB
+		player.volume_db = BUS_VOLUME_DB + linear_to_db(maxf(sfx_volume, 0.001))
 		add_child(player)
 		_players.append(player)
+	_music = AudioStreamPlayer.new()
+	_music.name = "Music"
+	_music.volume_db = -80.0
+	add_child(_music)
+	var song: AudioStream = load(MUSIC_PATH) if ResourceLoader.exists(MUSIC_PATH) else null
+	if song is AudioStreamOggVorbis:
+		(song as AudioStreamOggVorbis).loop = true
+	_music.stream = song
+
+
+func _exit_tree() -> void:
+	if _music_tween != null:
+		_music_tween.kill()
+	if _music != null:
+		_music.stop()
+		_music.stream = null
+
+
+## Effects volume, 0..1 (Settings).
+func set_sfx_volume(volume: float) -> void:
+	sfx_volume = clampf(volume, 0.0, 1.0)
+	for player in _players:
+		player.volume_db = BUS_VOLUME_DB + linear_to_db(maxf(sfx_volume, 0.001))
+
+
+## Music on/off and volume, 0..1 (Settings). Starts the theme, fading in, the
+## first time it is switched on; browsers hold it until the first tap.
+func set_music(on: bool, volume: float) -> void:
+	music_on = on
+	music_volume = clampf(volume, 0.0, 1.0)
+	if _music == null or _music.stream == null:
+		return
+	var target := music_target_db()
+	if _music_tween != null:
+		_music_tween.kill()
+	if music_on and music_volume > 0.0:
+		if not _music.playing:
+			_music.volume_db = -40.0
+			_music.play()
+		_music_tween = create_tween()
+		_music_tween.tween_property(_music, "volume_db", target, MUSIC_FADE_SEC)
+	elif _music.playing:
+		_music_tween = create_tween()
+		_music_tween.tween_property(_music, "volume_db", -40.0, MUSIC_FADE_SEC * 0.5)
+		_music_tween.tween_callback(_music.stop)
+
+
+func music_target_db() -> float:
+	return MUSIC_BASE_DB + linear_to_db(maxf(music_volume, 0.001))
+
+
+func is_music_playing() -> bool:
+	return _music != null and _music.playing
+
+
+func has_music() -> bool:
+	return _music != null and _music.stream != null
 
 
 func has_event(event: StringName) -> bool:

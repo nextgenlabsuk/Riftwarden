@@ -50,6 +50,8 @@ var player_name: String = "Warden"
 var xp: int = 0
 ## Sound effect volume, 0..1 (the master bus).
 var sfx_volume: float = 0.8
+var music_on: bool = true
+var music_volume: float = 0.5
 ## Battery saver: lower 3D resolution and no anti-aliasing in battle.
 var battery_saver: bool = false
 
@@ -253,6 +255,7 @@ func to_dict() -> Dictionary:
 		"deals_bought": Array(deals_bought), "deals_day": deals_day,
 		"sound_on": sound_on, "reduce_motion": reduce_motion,
 		"player_name": player_name, "xp": xp, "sfx_volume": sfx_volume, "battery_saver": battery_saver,
+		"music_on": music_on, "music_volume": music_volume,
 	}
 
 
@@ -302,6 +305,8 @@ static func from_dict(data: Dictionary, registry: CardRegistry) -> PlayerProfile
 		profile.player_name = "Warden"
 	profile.xp = maxi(int(data.get("xp", 0)), 0)
 	profile.sfx_volume = clampf(float(data.get("sfx_volume", 0.8)), 0.0, 1.0)
+	profile.music_on = bool(data.get("music_on", true))
+	profile.music_volume = clampf(float(data.get("music_volume", 0.5)), 0.0, 1.0)
 	profile.battery_saver = bool(data.get("battery_saver", false))
 	return profile
 
