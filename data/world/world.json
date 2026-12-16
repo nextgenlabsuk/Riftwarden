@@ -62,12 +62,17 @@
       },
       "difficulty": {"hp_multiplier": 1.0, "speed_multiplier": 1.0},
       "minion_pool": [
-        {"enemy": "clockwork_scrapper", "weight": 3},
-        {"enemy": "spore_goblin", "weight": 3},
-        {"enemy": "bramble_boar", "weight": 1, "from_wave": 2},
-        {"enemy": "void_beetle", "weight": 1, "from_wave": 3}
+        {"enemy": "gear_grunt", "weight": 4},
+        {"enemy": "spore_spitter", "weight": 2},
+        {"enemy": "rift_creeper", "weight": 2, "from_wave": 2},
+        {"enemy": "bell_wraith", "weight": 1, "from_wave": 6}
       ],
-      "miniboss_rotation": ["steam_juggernaut", "thornback_grizzly", "shadow_fiend", "sun_breaker"],
+      "miniboss_rotation": ["rust_juggernaut"],
+      "scripted_waves": {
+        "1": {"spawn_interval_sec": 1.5, "groups": [{"enemy": "gear_grunt", "count": 6}, {"enemy": "spore_spitter", "count": 2}]},
+        "2": {"groups": [{"enemy": "gear_grunt", "count": 10}, {"enemy": "spore_spitter", "count": 4}, {"enemy": "rift_creeper", "count": 2}]},
+        "5": {"spawn_interval_sec": 1.5, "groups": [{"enemy": "rust_juggernaut", "count": 1}, {"enemy": "bell_wraith", "count": 2}]}
+      },
       "bosses": {"15": "golem_chief", "30": "great_corruptor"},
       "unlock_reward": {"gold": 0, "gems": 0}
     },
@@ -277,6 +282,66 @@
       "speed": 0.7,
       "mana_reward": 60,
       "traits": {"barrier_percent": 0.3}
+    },
+    {
+      "id": "gear_grunt",
+      "name": "Gear Grunt",
+      "tier": "minion",
+      "kind": "normal",
+      "faction": "iron_gear",
+      "role": "Common Melee",
+      "description": "A goggled goblin with a wrench-mace and cog shield. Swarms the path and strikes the barricade.",
+      "mana_reward": 10,
+      "stats": {"hp": 120, "speed": 1.5, "damage": 12, "range": 0.8, "attack": "melee", "attack_interval_sec": 1.0},
+      "traits": {}
+    },
+    {
+      "id": "spore_spitter",
+      "name": "Spore-Spitter",
+      "tier": "minion",
+      "kind": "normal",
+      "faction": "verdant_wilds",
+      "role": "Common Ranged",
+      "description": "A corrupted mushroom maw. Pauses at range to spit green spores that leave a brief toxic pool, then advances.",
+      "mana_reward": 10,
+      "stats": {"hp": 100, "speed": 1.1, "damage": 15, "range": 4.5, "attack": "ranged", "attack_interval_sec": 1.6},
+      "traits": {"pause_at_range_sec": 1.6}
+    },
+    {
+      "id": "rift_creeper",
+      "name": "Rift Creeper",
+      "tier": "minion",
+      "kind": "normal",
+      "faction": "abyssal_choir",
+      "role": "Fast Swarm",
+      "description": "A skittering rift-scorpion. Fast, hard to hit and always in packs.",
+      "mana_reward": 6,
+      "stats": {"hp": 60, "speed": 2.2, "damage": 8, "range": 0.6, "attack": "melee", "attack_interval_sec": 0.7},
+      "traits": {"evasion": 0.25, "pack_gap_sec": 0.35}
+    },
+    {
+      "id": "bell_wraith",
+      "name": "Abyssal Bell-Wraith",
+      "tier": "minion",
+      "kind": "elite",
+      "faction": "abyssal_choir",
+      "role": "Elite Support",
+      "description": "A hovering wraith whose bell pulses speed up the enemies around it. Keeps behind the melee vanguard.",
+      "mana_reward": 20,
+      "stats": {"hp": 220, "speed": 1.2, "damage": 18, "range": 3.5, "attack": "pulse", "attack_interval_sec": 3.0},
+      "traits": {"hover": true, "stay_behind_vanguard_tiles": 1.0, "pulse_radius": 2.5, "pulse_speed_buff_percent": 0.15, "pulse_speed_buff_sec": 3.0}
+    },
+    {
+      "id": "rust_juggernaut",
+      "name": "Rust Juggernaut",
+      "tier": "miniboss",
+      "kind": "miniboss",
+      "faction": "iron_gear",
+      "role": "Heavy Tank",
+      "description": "A corrupted clockwork brute with a spiked wrecking ball. Soaks up fire and slams the ground.",
+      "mana_reward": 60,
+      "stats": {"hp": 600, "speed": 0.7, "damage": 35, "range": 1.0, "attack": "slam", "attack_interval_sec": 2.2},
+      "traits": {}
     }
   ],
 

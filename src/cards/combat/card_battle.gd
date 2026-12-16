@@ -26,6 +26,12 @@ signal tiles_stunned(tiles: PackedInt32Array, boss: CardEnemy)
 signal webs_spawned(tiles: PackedInt32Array, boss: CardEnemy)
 signal boss_healed(boss: CardEnemy, amount: float)
 signal damage_absorbed(enemy: CardEnemy, amount: float)
+## Stage 1 enemy spec. Attacks are animation only (no damage): `style` is the
+## enemy's attack_style. A bell pulse also lists the allies it sped up.
+signal enemy_attacked(enemy: CardEnemy, style: String)
+signal enemy_pulsed(enemy: CardEnemy, buffed: Array[CardEnemy])
+## A unit's basic attack missed an evasive enemy (Rift Creeper).
+signal attack_dodged(unit: CardUnit, target: CardEnemy)
 
 const STEP := 1.0 / 30.0
 ## Saboteur enemies are a [custom addition]: the JSON has wards, shields and
@@ -477,6 +483,11 @@ func _tick_attack(unit: CardUnit, delta: float) -> void:
 ## One basic attack: damage with buffs, auras and the handler's modifier,
 ## then the dispatcher's after-attack triggers.
 func basic_attack(unit: CardUnit, target: CardEnemy) -> float:
+	if target.evasion > 0.0 and rng.randf() < target.evasion:
+		# A miss: no damage and no on-hit or attack-count triggers.
+		unit.total_attacks += 1
+		attack_dodged.emit(unit, target)
+		return 0.0
 	var damage := unit.stats.attack_damage * (1.0 + unit.buff_damage() + aura_bonus(unit)) + unit.buff_flat_damage()
 	damage = unit.handler.modify_attack_damage(target, damage)
 	var dealt := deal_damage(target, damage, unit, true, unit.handler.bonus_crit_chance(target))
@@ -524,7 +535,7 @@ func _tick_enemies(delta: float) -> void:
 		if not enemy.alive:
 			continue
 		enemy.tick_statuses(delta)
-		enemy.progress += enemy.current_speed() * delta
+		_move_enemy(enemy, delta)
 		if enemy.blink_interval > 0.0 and not enemy.is_stunned():
 			enemy.blink_timer -= delta
 			if enemy.blink_timer <= 0.0:
@@ -537,12 +548,70 @@ func _tick_enemies(delta: float) -> void:
 			if enemy.sabotage_cooldown <= 0.0:
 				enemy.sabotage_cooldown += SABOTAGE_INTERVAL
 				sabotage(enemy)
+		_tick_enemy_attack(enemy, delta)
 		if enemy.progress >= track_length:
 			enemy.alive = false
 			enemy.leaked = true
 			lives = maxi(lives - 1, 0)
 			enemy_leaked.emit(enemy)
 			lives_changed.emit(lives)
+
+
+func _move_enemy(enemy: CardEnemy, delta: float) -> void:
+	var next := enemy.progress + enemy.current_speed() * delta
+	if enemy.vanguard_gap > 0.0:
+		var vanguard := _front_melee_ahead_of(enemy)
+		if vanguard != null:
+			next = minf(next, maxf(enemy.progress, vanguard.progress - enemy.vanguard_gap))
+	if enemy.pause_at_range_sec > 0.0 and not enemy.paused_once and enemy.can_attack():
+		var range_start := track_length - enemy.attack_range
+		if next >= range_start:
+			next = maxf(enemy.progress, range_start)
+			enemy.paused_once = true
+			enemy.pause_remaining = enemy.pause_at_range_sec
+			enemy.attack_cooldown = 0.0
+	enemy.progress = next
+
+
+## The living melee enemy furthest along the track, if it is ahead of `enemy`.
+func _front_melee_ahead_of(enemy: CardEnemy) -> CardEnemy:
+	var best: CardEnemy = null
+	for other in living_enemies():
+		if other != enemy and other.is_melee() and other.progress > enemy.progress \
+				and (best == null or other.progress > best.progress):
+			best = other
+	return best
+
+
+## Attack timing for the enemy spec. Attacks are animation only (no damage to
+## the gate or units); a bell pulse still speeds up nearby allies.
+func _tick_enemy_attack(enemy: CardEnemy, delta: float) -> void:
+	if not enemy.can_attack():
+		return
+	enemy.attacking = enemy.progress >= track_length - enemy.attack_range - 0.0001
+	var pulses := enemy.attack_style == CardEnemy.ATTACK_PULSE
+	if enemy.is_stunned() or not (enemy.attacking or pulses):
+		return
+	enemy.attack_cooldown -= delta
+	if enemy.attack_cooldown > 0.0:
+		return
+	enemy.attack_cooldown += enemy.attack_interval
+	if pulses:
+		bell_pulse(enemy)
+	if enemy.attacking:
+		enemy_attacked.emit(enemy, enemy.attack_style)
+
+
+## Bell-Wraith pulse: every other enemy within pulse_radius tiles moves
+## speed_buff_percent faster for speed_buff_sec.
+func bell_pulse(source: CardEnemy) -> Array[CardEnemy]:
+	var buffed: Array[CardEnemy] = []
+	for other in enemies_near(source.progress, source.pulse_radius):
+		if other != source:
+			other.apply_speed_buff(source.speed_buff_percent, source.speed_buff_sec)
+			buffed.append(other)
+	enemy_pulsed.emit(source, buffed)
+	return buffed
 
 
 ## A saboteur jams one random unit. A ward on its tile or a shield on the

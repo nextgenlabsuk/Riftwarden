@@ -67,6 +67,76 @@ var blink_timer: float = 0.0
 ## A boss's behaviour script (BossBehavior), or null.
 var behavior: RefCounted
 
+# --- Combat profile (world.json "stats", Stage 1 enemy spec) -----------------
+## What the enemy is doing, for animation. Its attacks are animation only:
+## reaching the gate still costs a heart at once (Luke's choice, 16 Dec 2026).
+enum State { WALKING, ATTACKING, STUNNED, DYING }
+
+const ATTACK_MELEE := "melee"
+const ATTACK_RANGED := "ranged"
+const ATTACK_PULSE := "pulse"
+const ATTACK_SLAM := "slam"
+
+## "" (no attack), "melee", "ranged", "pulse" or "slam".
+var attack_style: String = ""
+## Spec damage. Shown on the enemy's info only; attacks deal no damage.
+var attack_damage: float = 0.0
+## Tiles before the gate where the enemy starts attacking.
+var attack_range: float = 0.0
+var attack_interval: float = 1.0
+var attack_cooldown: float = 0.0
+## True while the gate is within attack_range.
+var attacking: bool = false
+## Chance (0..1) that a unit's basic attack misses (Rift Creeper).
+var evasion: float = 0.0
+## Floats over the road (Bell-Wraith). Presentation only.
+var hovers: bool = false
+## Keeps at least this many tiles behind the front melee ally (Bell-Wraith).
+var vanguard_gap: float = 0.0
+## Stops for this long the first time the gate comes into range (Spore-Spitter).
+var pause_at_range_sec: float = 0.0
+var pause_remaining: float = 0.0
+var paused_once: bool = false
+## Bell pulse: allies within pulse_radius tiles move speed_buff_percent faster.
+var pulse_radius: float = 0.0
+var speed_buff_percent: float = 0.0
+var speed_buff_sec: float = 0.0
+## Speed buffs on this enemy: {"percent", "remaining"}. Only the strongest applies.
+var speed_buffs: Array[Dictionary] = []
+
+
+func can_attack() -> bool:
+	return not attack_style.is_empty()
+
+
+func is_melee() -> bool:
+	return attack_style == ATTACK_MELEE or attack_style == ATTACK_SLAM
+
+
+func state() -> State:
+	if not alive:
+		return State.DYING
+	if is_stunned():
+		return State.STUNNED
+	if attacking:
+		return State.ATTACKING
+	return State.WALKING
+
+
+func speed_buff() -> float:
+	var strongest := 0.0
+	for buff in speed_buffs:
+		strongest = maxf(strongest, float(buff["percent"]))
+	return strongest
+
+
+func apply_speed_buff(percent: float, duration: float) -> void:
+	if speed_buffs.is_empty():
+		speed_buffs.append({"percent": percent, "remaining": duration})
+		return
+	speed_buffs[0]["percent"] = maxf(float(speed_buffs[0]["percent"]), percent)
+	speed_buffs[0]["remaining"] = maxf(float(speed_buffs[0]["remaining"]), duration)
+
 
 func is_enraged() -> bool:
 	return enrage_below > 0.0 and hp_ratio() < enrage_below
@@ -102,9 +172,9 @@ func slow_percent() -> float:
 
 
 func current_speed() -> float:
-	if is_stunned():
+	if is_stunned() or pause_remaining > 0.0:
 		return 0.0
-	var speed := base_speed * (1.0 - slow_percent())
+	var speed := base_speed * (1.0 - slow_percent()) * (1.0 + speed_buff())
 	if is_enraged():
 		speed *= enrage_speed_multiplier
 	return speed
@@ -194,7 +264,8 @@ func collect_dot(delta: float) -> Dictionary:
 ## Counts every timed status down and drops what expired.
 func tick_statuses(delta: float) -> void:
 	stun_remaining = maxf(stun_remaining - delta, 0.0)
-	for list: Array[Dictionary] in [poisons, slows, runes]:
+	pause_remaining = maxf(pause_remaining - delta, 0.0)
+	for list: Array[Dictionary] in [poisons, slows, runes, speed_buffs]:
 		for i in range(list.size() - 1, -1, -1):
 			list[i]["remaining"] = float(list[i]["remaining"]) - delta
 			if float(list[i]["remaining"]) <= 0.0:

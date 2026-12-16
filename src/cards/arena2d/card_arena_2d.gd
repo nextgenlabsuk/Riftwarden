@@ -90,6 +90,8 @@ func _ready() -> void:
 	map.show_slot_labels = false
 	map.camera.enabled = false
 	camera.make_current()
+	# Enemies further down the screen draw in front (sprites overlap on corners).
+	enemy_layer.y_sort_enabled = true
 
 	battle.unit_added.connect(_on_unit_added)
 	battle.unit_removed.connect(_on_unit_removed)
@@ -106,6 +108,9 @@ func _ready() -> void:
 		for tile in tiles:
 			_pulse_tile(tile, Color(0.55, 0.2, 0.85)))
 	battle.boss_healed.connect(_on_boss_healed)
+	battle.enemy_attacked.connect(_on_enemy_attacked)
+	battle.enemy_pulsed.connect(_on_enemy_pulsed)
+	battle.attack_dodged.connect(_on_attack_dodged)
 	waves.wave_started.connect(_on_wave_started)
 	waves.all_waves_cleared.connect(func() -> void: _end(true))
 	hud.set_stage_name(str(stage.get("name", "")))
@@ -252,6 +257,21 @@ func track_position(progress: float) -> Vector2:
 	return map.enemy_path.curve.sample_baked(clampf(progress / battle.track_length, 0.0, 1.0) * length)
 
 
+## Which way an enemy at this much progress is walking: toward the next
+## waypoint, turning early at corners (EnemyFacing).
+func track_heading(progress: float) -> Vector2:
+	var distance := clampf(progress / battle.track_length, 0.0, 1.0) * map.get_path_length()
+	return EnemyFacing.heading_on_path(map.waypoints, distance, map.tile_size * 0.6)
+
+
+## Where an enemy is drawn: its road position, nudged sideways a little per
+## enemy so a crowd at the gate doesn't stack into one figure.
+func enemy_position(enemy: CardEnemy) -> Vector2:
+	var at := track_position(enemy.progress)
+	var side := track_heading(enemy.progress).orthogonal()
+	return at + side * float((enemy.enemy_id * 7) % 5 - 2) * 5.0
+
+
 func get_unit_view(unit_id: int) -> UnitView2D:
 	return _unit_views.get(unit_id) as UnitView2D
 
@@ -310,7 +330,7 @@ func _sync_all() -> void:
 	for enemy in battle.enemies:
 		var enemy_view := get_enemy_view(enemy.enemy_id)
 		if enemy_view != null and enemy.alive:
-			enemy_view.sync(enemy, track_position(enemy.progress))
+			enemy_view.sync(enemy, enemy_position(enemy), track_heading(enemy.progress))
 	_sync_marks()
 
 
@@ -382,7 +402,7 @@ func _on_units_merged(result: CardUnit, from_tile: int) -> void:
 func _on_enemy_spawned(enemy: CardEnemy) -> void:
 	var view := EnemyView2D.new().setup(enemy)
 	enemy_layer.add_child(view)
-	view.sync(enemy, track_position(enemy.progress))
+	view.sync(enemy, enemy_position(enemy), track_heading(enemy.progress))
 	_enemy_views[enemy.enemy_id] = view
 
 
@@ -422,6 +442,49 @@ func _on_unit_attacked(unit: CardUnit, target: CardEnemy, _damage: float, crit: 
 		fx.projectile(from, to, colour, 60.0 if LOBBED.has(kind) else 0.0, 9.0 if crit else 7.0)
 	if crit:
 		fx.float_text(to + Vector2(0, -40), "Crit!", Color(1.0, 0.85, 0.3))
+
+
+## Enemy attacks are animation only (the gate still loses a heart when an
+## enemy reaches it), so these just show the swing, spit or slam.
+func _on_enemy_attacked(enemy: CardEnemy, style: String) -> void:
+	var view := get_enemy_view(enemy.enemy_id)
+	if view == null:
+		return
+	view.play_attack(style)
+	var gate := map.goal_point.position
+	var ahead := view.position + (gate - view.position).limit_length(26.0)
+	match style:
+		CardEnemy.ATTACK_RANGED:
+			fx.projectile(view.position + Vector2(0, -view.figure_height() * 0.5), gate, Color(0.6, 0.95, 0.25), 70.0, 6.0)
+			fx.pool(gate + Vector2(0, -10), 26.0, Color(0.45, 0.9, 0.2, 0.45), 1.2)
+		CardEnemy.ATTACK_SLAM:
+			fx.burst(ahead, 48.0, Color(0.75, 0.5, 0.25))
+			fx.shake(camera, 4.0)
+			Sfx.play(&"splash")
+		CardEnemy.ATTACK_MELEE:
+			fx.burst(ahead, 14.0, Color(1.0, 0.85, 0.5))
+
+
+func _on_enemy_pulsed(enemy: CardEnemy, buffed: Array[CardEnemy]) -> void:
+	var view := get_enemy_view(enemy.enemy_id)
+	if view == null:
+		return
+	view.play_attack(CardEnemy.ATTACK_PULSE)
+	var px_per_tile := map.get_path_length() / battle.track_length
+	fx.burst(view.position + Vector2(0, -view.figure_height() * 0.4), enemy.pulse_radius * px_per_tile, Color(0.7, 0.45, 1.0, 0.8))
+	if not buffed.is_empty():
+		fx.float_text(view.position + Vector2(0, -view.figure_height() - 30.0), "Haste!", Color(0.85, 0.65, 1.0))
+
+
+func _on_attack_dodged(unit: CardUnit, target: CardEnemy) -> void:
+	var view := get_unit_view(unit.unit_id)
+	var enemy_view := get_enemy_view(target.enemy_id)
+	if view == null or enemy_view == null:
+		return
+	var miss_at := enemy_view.position + Vector2(22, -18)
+	view.play_attack(miss_at)
+	fx.projectile(view.position, miss_at, Color(0.85, 0.85, 0.85), 0.0, 5.0)
+	fx.float_text(enemy_view.position + Vector2(0, -enemy_view.figure_height() - 24.0), "Miss", Color(0.85, 0.85, 0.9))
 
 
 func _on_ability_fired(unit: CardUnit, ability_name: String, _detail: String) -> void:
