@@ -26,7 +26,7 @@ func setup(player: PlayerProfile) -> PlayerBadge:
 	text.alignment = BoxContainer.ALIGNMENT_CENTER
 	text.custom_minimum_size.x = 120
 	add_child(text)
-	_name = MenuTheme.title("", MenuTheme.FONT_SMALL + 1, MenuTheme.TEXT)
+	_name = MenuTheme.title("", MenuTheme.FONT_SMALL + 1, Color.WHITE)
 	_name.name = "PlayerName"
 	_name.clip_text = true
 	_name.add_theme_constant_override("outline_size", 4)
@@ -83,7 +83,7 @@ class AvatarRing:
 		var c := size * 0.5
 		var r := minf(size.x, size.y) * 0.5 - 2.0
 		draw_circle(c + Vector2(0, 2), r + 2.0, Color(0, 0, 0, 0.4))
-		draw_circle(c, r + 1.0, MenuTheme.GOLD_DARK)
+		draw_circle(c, r + 1.5, MenuTheme.INK)
 		draw_circle(c, r, MenuTheme.GOLD)
 		draw_circle(c, r - 3.0, MenuTheme.PANEL_DARK)
 		var picture := CardPortraits.get_portrait(card_id) if not card_id.is_empty() else null
@@ -97,7 +97,7 @@ class AvatarRing:
 				var p := Vector2(cos(a), sin(a))
 				points.append(c + p * inner)
 				uvs.append(Vector2(0.5, 0.45) + p * 0.42)
-			draw_colored_polygon(points, Color(0.2, 0.16, 0.38))
+			draw_colored_polygon(points, MenuTheme.SKY.darkened(0.2))
 			draw_polygon(points, PackedColorArray([Color.WHITE]), uvs, picture)
 		draw_arc(c, r - 3.0, 0, TAU, 40, Color(1, 1, 1, 0.25), 1.5, true)
 		# Level shield at the bottom right.

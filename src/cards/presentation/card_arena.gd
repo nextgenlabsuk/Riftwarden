@@ -88,6 +88,7 @@ func _ready() -> void:
 
 	vfx = CardVfx.new()
 	fx_layer.add_child(vfx)
+	_apply_stage_look(StageLook.for_stage(stage_id))
 	battlefield_view.build(layout, geometry)
 	grid_view.build(geometry)
 	camera_rig.bounds = layout.gameplay_bounds
@@ -759,3 +760,25 @@ func _ring_mesh(radius: float, segments: int) -> MeshInstance3D:
 	node.material_override = material
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return node
+
+
+## Gives the arena the stage's colours: island, path, water and props, plus a
+## matching sky. Presentation only.
+func _apply_stage_look(stage_look: Dictionary) -> void:
+	if battlefield_view is SkyIsleView:
+		(battlefield_view as SkyIsleView).apply_look(stage_look)
+	var world_env := get_node_or_null("WorldEnvironment") as WorldEnvironment
+	if world_env == null or world_env.environment == null or world_env.environment.sky == null:
+		return
+	var material := world_env.environment.sky.sky_material as ShaderMaterial
+	if material == null:
+		return
+	var sky_colors: Array = stage_look["sky"]
+	var environment := world_env.environment.duplicate() as Environment
+	environment.sky = environment.sky.duplicate() as Sky
+	material = material.duplicate() as ShaderMaterial
+	material.set_shader_parameter("zenith_color", sky_colors[0])
+	material.set_shader_parameter("horizon_color", sky_colors[1])
+	material.set_shader_parameter("below_color", sky_colors[2])
+	environment.sky.sky_material = material
+	world_env.environment = environment

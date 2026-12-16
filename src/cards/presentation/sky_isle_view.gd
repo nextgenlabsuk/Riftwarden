@@ -8,11 +8,21 @@ extends BattlefieldView
 ## Original procedural art (primitive meshes, procedural textures and
 ## shaders). Presentation only: the simulation never reads it.
 
-const GATE_COLOR: Color = Color(1.0, 0.82, 0.35)
-const RUNE_COLOR: Color = Color(0.4, 0.95, 1.0)
-const GRASS_TINT: Color = Color(0.72, 1.0, 0.5)
-const CLIFF_TINT: Color = Color(0.92, 0.68, 0.48)
-const PATH_TINT: Color = Color(1.0, 0.93, 0.8)
+## Texture tints for Shattered Crossing. Other stages scale them by their
+## StageLook colours relative to Shattered Crossing's (see apply_look).
+const BASE_GRASS_TINT: Color = Color(0.72, 1.0, 0.5)
+const BASE_CLIFF_TINT: Color = Color(0.92, 0.68, 0.48)
+const BASE_PATH_TINT: Color = Color(1.0, 0.93, 0.8)
+
+var GATE_COLOR: Color = Color(1.0, 0.82, 0.35)
+var RUNE_COLOR: Color = Color(0.4, 0.95, 1.0)
+var GRASS_TINT: Color = BASE_GRASS_TINT
+var CLIFF_TINT: Color = BASE_CLIFF_TINT
+var PATH_TINT: Color = BASE_PATH_TINT
+## The stage's StageLook (colours and props).
+var look: Dictionary = StageLook.for_stage(StageLook.DEFAULT_ID)
+## Stream centre lines (scatter and props keep clear of them).
+var _streams: Array[PackedVector3Array] = []
 const FLOWER_COLORS: Array[Color] = [Color(1.0, 0.95, 0.6), Color(1.0, 0.6, 0.7), Color(0.95, 0.95, 1.0), Color(1.0, 0.7, 0.3)]
 const WATERFALL_SHADER: Shader = preload("res://src/vfx/waterfall.gdshader")
 const CLOUD_SHADER: Shader = preload("res://src/vfx/cloud_puff.gdshader")
@@ -32,22 +42,42 @@ var _time: float = 0.0
 var _flat_cache: Dictionary = {}
 
 
+## Sets the stage's colours and props. Call before build().
+func apply_look(stage_look: Dictionary) -> void:
+	look = stage_look
+	var base := StageLook.for_stage(StageLook.DEFAULT_ID)
+	GRASS_TINT = _relative(BASE_GRASS_TINT, look["grass"], base["grass"])
+	CLIFF_TINT = _relative(BASE_CLIFF_TINT, look["cliff"], base["cliff"])
+	PATH_TINT = _relative(BASE_PATH_TINT, look["path"], base["path"])
+	GATE_COLOR = look["gate"]
+	RUNE_COLOR = look["water"]
+
+
+static func _relative(tint: Color, target: Color, reference: Color) -> Color:
+	return Color(tint.r * target.r / maxf(reference.r, 0.01), tint.g * target.g / maxf(reference.g, 0.01),
+		tint.b * target.b / maxf(reference.b, 0.01)).clamp(Color(0, 0, 0), Color(1.6, 1.6, 1.6))
+
+
 func build(p_layout: BattlefieldLayout, geometry: GridGeometry) -> void:
 	layout = p_layout
 	_geometry = geometry
 	_rng.seed = 1357
 	for child in get_children():
 		child.queue_free()
+	_streams.clear()
 	_build_main_island()
 	for route in layout.routes:
 		_build_route(route)
 		_build_portal(route)
 		portal = get_child(get_child_count() - 1) as Node3D
+	if (look["props"] as Array).has("streams"):
+		_build_streams()
 	_build_gate()
 	_build_tower()
 	_build_rune_stones()
 	_build_trees()
 	_build_scatter()
+	_build_stage_props()
 	_build_side_islands()
 	_build_clouds()
 
@@ -156,7 +186,7 @@ func _build_route(points: PackedVector3Array) -> void:
 	if points.size() < 2:
 		return
 	var cobble := EnvironmentMaterials.make(EnvironmentMaterials.Surface.COBBLE, PATH_TINT, 0.6, true)
-	var curb := EnvironmentMaterials.make(EnvironmentMaterials.Surface.ROCK, Color(0.82, 0.74, 0.62), 0.7, true)
+	var curb := EnvironmentMaterials.make(EnvironmentMaterials.Surface.ROCK, (look["curb"] as Color).lightened(0.15), 0.7, true)
 	_add_mesh("RouteEdge", _strip(points, layout.route_width * 0.5 + 0.28, ROUTE_HEIGHT), Vector3.ZERO, curb)
 	_add_mesh("Route", _strip(points, layout.route_width * 0.5, ROUTE_HEIGHT + 0.02), Vector3.ZERO, cobble)
 	# Kerb stones along both edges.
@@ -354,7 +384,7 @@ func _pine(at: Vector3, size: float, parent: Node3D = self) -> void:
 		cone.bottom_radius = (1.0 - k * 0.22) * size
 		cone.height = 1.3 * size
 		cone.radial_segments = 9
-		_add_mesh("Needles", cone, Vector3(0, (1.1 + k * 0.7) * size, 0), _flat(Color(0.18, 0.5, 0.25).lightened(k * 0.06)), group)
+		_add_mesh("Needles", cone, Vector3(0, (1.1 + k * 0.7) * size, 0), _flat((look["pine"] as Color).lightened(k * 0.08)), group)
 
 
 func _round_tree(at: Vector3, size: float, parent: Node3D = self) -> void:
@@ -373,7 +403,7 @@ func _round_tree(at: Vector3, size: float, parent: Node3D = self) -> void:
 		crown.height = offset.w * size * 1.8
 		crown.radial_segments = 10
 		crown.rings = 6
-		_add_mesh("Leaves", crown, Vector3(offset.x, offset.y, offset.z) * size, _flat(Color(0.32, 0.62, 0.22).lightened(offset.y * 0.05)), group)
+		_add_mesh("Leaves", crown, Vector3(offset.x, offset.y, offset.z) * size, _flat((look["leaves"] as Color).lightened(offset.y * 0.05)), group)
 
 
 func _flat(color: Color) -> StandardMaterial3D:
@@ -465,6 +495,10 @@ func _build_scatter() -> void:
 
 
 func _near_path(p: Vector3, margin: float) -> bool:
+	for stream in _streams:
+		for i in range(stream.size() - 1):
+			if Geometry3D.get_closest_point_to_segment(p, stream[i], stream[i + 1]).distance_to(p) < margin * 0.8 + 0.4:
+				return true
 	for route in layout.routes:
 		for i in range(route.size() - 1):
 			var closest := Geometry3D.get_closest_point_to_segment(p, Vector3(route[i].x, 0, route[i].z), Vector3(route[i + 1].x, 0, route[i + 1].z))
@@ -473,6 +507,384 @@ func _near_path(p: Vector3, margin: float) -> bool:
 		if p.distance_to(Vector3(route[0].x, 0, route[0].z)) < 3.0:
 			return true
 	return false
+
+
+# --- Streams, bridges and stage props ---------------------------------------------------------
+
+const STREAM_LINES: Array = [
+	[Vector2(-4.4, -3.2), Vector2(-5.9, -3.3), Vector2(-7.3, -3.0), Vector2(-8.7, -3.1), Vector2(-10.0, -3.4), Vector2(-11.4, -3.3), Vector2(-12.9, -3.2)],
+	[Vector2(4.6, -5.8), Vector2(5.9, -5.5), Vector2(7.2, -5.6), Vector2(8.6, -5.9), Vector2(10.0, -6.1), Vector2(11.4, -5.9), Vector2(12.9, -5.9)],
+]
+## Landmark spots for each stage's own props (x, z), clear of the path.
+const PROP_SPOTS: Array[Vector2] = [
+	Vector2(-11.2, -7.8), Vector2(11.3, -0.8), Vector2(2.6, -11.8), Vector2(-9.5, 4.0), Vector2(9.8, 4.5), Vector2(-4.8, -11.6),
+]
+const STAGE_PROP_KINDS: Array[String] = ["crystals", "gears", "mushrooms", "obelisks", "sun_pillars"]
+
+
+## Sparkling streams from a spring pond to the island's edge, spilling off
+## as waterfalls, with a stone bridge where each crosses the path.
+func _build_streams() -> void:
+	var water_color: Color = look["water"]
+	var water := StandardMaterial3D.new()
+	water.albedo_color = water_color.darkened(0.12)
+	water.emission_enabled = true
+	water.emission = water_color.darkened(0.2)
+	water.emission_energy_multiplier = 0.3
+	water.roughness = 0.05
+	water.metallic_specular = 1.0
+	var bank := EnvironmentMaterials.make(EnvironmentMaterials.Surface.ROCK, (look["curb"] as Color).lightened(0.1), 0.6, true)
+	var foam := EnvironmentMaterials.glow(Color(0.95, 1.0, 1.0), 0.6)
+	for line: Array in STREAM_LINES:
+		var points := PackedVector3Array()
+		for v: Vector2 in line:
+			points.append(Vector3(v.x, 0.0, v.y))
+		_streams.append(points)
+		_add_mesh("StreamBank", _strip(points, 0.72, 0.035), Vector3.ZERO, bank)
+		_add_mesh("Stream", _strip(points, 0.52, 0.05), Vector3.ZERO, water)
+		# Spring pond with a ring of stones at the stream's head.
+		var head := points[0]
+		var pond := CylinderMesh.new()
+		pond.top_radius = 1.0
+		pond.bottom_radius = 1.0
+		pond.height = 0.04
+		pond.radial_segments = 20
+		_add_mesh("PondRim", pond, head + Vector3(0, 0.03, 0), bank).scale = Vector3(1.22, 1.0, 1.22)
+		_add_mesh("Pond", pond, head + Vector3(0, 0.055, 0), water)
+		var pebble := SphereMesh.new()
+		pebble.radius = 0.22
+		pebble.height = 0.3
+		pebble.radial_segments = 7
+		pebble.rings = 4
+		for k in 9:
+			var a := TAU * k / 9.0 + _rng.randf_range(-0.2, 0.2)
+			_add_mesh("PondStone", pebble, head + Vector3(cos(a) * 1.2, 0.1, sin(a) * 1.2), bank).scale = Vector3.ONE * _rng.randf_range(0.7, 1.3)
+		# Glints on the water.
+		var glint := BoxMesh.new()
+		glint.size = Vector3(0.28, 0.01, 0.06)
+		for i in range(points.size() - 1):
+			for k in 2:
+				var at := points[i].lerp(points[i + 1], 0.25 + k * 0.5) + Vector3(_rng.randf_range(-0.2, 0.2), 0.07, _rng.randf_range(-0.2, 0.2))
+				_add_mesh("Glint", glint, at, foam).rotation.y = _rng.randf_range(-0.3, 0.3)
+		# Spill off the edge.
+		var tail := points[points.size() - 1]
+		var spill := _group("StreamFalls", tail + Vector3(signf(tail.x) * 0.3, -0.1, 0), 0.0)
+		_waterfall(spill, Vector3.ZERO, 6.0)
+		_stream_bridge(points)
+
+
+func _stream_bridge(stream: PackedVector3Array) -> void:
+	for route in layout.routes:
+		for i in range(route.size() - 1):
+			for j in range(stream.size() - 1):
+				var hit: Variant = Geometry2D.segment_intersects_segment(Vector2(route[i].x, route[i].z), Vector2(route[i + 1].x, route[i + 1].z),
+					Vector2(stream[j].x, stream[j].z), Vector2(stream[j + 1].x, stream[j + 1].z))
+				if hit == null:
+					continue
+				var at: Vector2 = hit
+				var dir := route[i + 1] - route[i]
+				_bridge(Vector3(at.x, 0, at.y), atan2(dir.x, dir.z))
+				return
+
+
+## A little stone bridge along the path: deck, railings and corner posts.
+func _bridge(at: Vector3, yaw: float) -> void:
+	var group := _group("Bridge", at, rad_to_deg(yaw))
+	var stone := EnvironmentMaterials.make(EnvironmentMaterials.Surface.ROCK, (look["curb"] as Color).lightened(0.25), 0.5, true)
+	var half := layout.route_width * 0.5 + 0.25
+	var deck := BoxMesh.new()
+	deck.size = Vector3(half * 2.0, 0.1, 2.2)
+	_add_mesh("Deck", deck, Vector3(0, 0.1, 0), EnvironmentMaterials.make(EnvironmentMaterials.Surface.COBBLE, PATH_TINT, 0.5, true), group)
+	var rail := BoxMesh.new()
+	rail.size = Vector3(0.24, 0.5, 2.3)
+	var post := BoxMesh.new()
+	post.size = Vector3(0.36, 0.75, 0.36)
+	var cap := SphereMesh.new()
+	cap.radius = 0.15
+	cap.height = 0.3
+	for side: float in [-1.0, 1.0]:
+		_add_mesh("Rail", rail, Vector3(side * half, 0.36, 0), stone, group)
+		for end: float in [-1.0, 1.0]:
+			_add_mesh("Post", post, Vector3(side * half, 0.45, end * 1.15), stone, group)
+			_add_mesh("Cap", cap, Vector3(side * half, 0.9, end * 1.15), _flat(look["gate"]), group)
+
+
+func _build_stage_props() -> void:
+	var props: Array = look["props"]
+	if props.has("lamps") or props.has("bunting"):
+		_board_lamps(props.has("bunting"))
+	if props.has("banners"):
+		_route_banners()
+	if props.has("arch"):
+		_route_arch()
+	var kinds: Array[String] = []
+	for kind in STAGE_PROP_KINDS:
+		if props.has(kind):
+			kinds.append(kind)
+	if kinds.is_empty():
+		return
+	for i in PROP_SPOTS.size():
+		var spot := Vector3(PROP_SPOTS[i].x, 0, PROP_SPOTS[i].y)
+		if _near_path(spot, 1.2):
+			continue
+		match kinds[i % kinds.size()]:
+			"crystals":
+				_crystal_cluster(spot, 1.0 + (i % 2) * 0.3)
+			"gears":
+				_gear_tower(spot)
+			"mushrooms":
+				_giant_mushroom(spot, 1.0 + (i % 3) * 0.2)
+			"obelisks":
+				_obelisk(spot)
+			"sun_pillars":
+				_sun_pillar(spot)
+
+
+## Lamp posts at the board's corners, with bunting strung along each side.
+func _board_lamps(bunting: bool) -> void:
+	var half := _geometry.footprint() * 0.5
+	var c := layout.grid_center
+	var wood := _flat(Color(0.42, 0.27, 0.16))
+	var metal := _flat(Color(0.17, 0.14, 0.11))
+	var flame := EnvironmentMaterials.glow(Color(1.0, 0.82, 0.4), 2.4)
+	var pole := CylinderMesh.new()
+	pole.top_radius = 0.07
+	pole.bottom_radius = 0.1
+	pole.height = 2.6
+	var lantern := BoxMesh.new()
+	lantern.size = Vector3(0.32, 0.38, 0.32)
+	var roof := CylinderMesh.new()
+	roof.top_radius = 0.0
+	roof.bottom_radius = 0.3
+	roof.height = 0.22
+	roof.radial_segments = 4
+	var x_edge := half.x + 0.55
+	for side: float in [-1.0, 1.0]:
+		var posts: Array[Vector3] = []
+		for z: float in [c.z - half.y - 0.3, c.z + half.y - 0.6]:
+			var at := Vector3(c.x + side * x_edge, 0, z)
+			posts.append(at)
+			var group := _group("Lamp", at, 0.0)
+			_add_mesh("Pole", pole, Vector3(0, 1.3, 0), wood, group)
+			_add_mesh("Lantern", lantern, Vector3(0, 2.75, 0), flame, group)
+			_add_mesh("Roof", roof, Vector3(0, 3.05, 0), metal, group).rotation.y = PI / 4.0
+		if bunting:
+			_bunting(posts[0] + Vector3(0, 2.45, 0), posts[1] + Vector3(0, 2.45, 0))
+
+
+func _bunting(a: Vector3, b: Vector3) -> void:
+	var colors: Array[Color] = [look["accent"], look["gate"], look["water"], Color(1.0, 0.45, 0.35), look["grass"]]
+	var count := int(a.distance_to(b) / 0.55)
+	var flag := PrismMesh.new()
+	flag.size = Vector3(0.36, 0.42, 0.02)
+	var string_mat := _flat(Color(0.25, 0.2, 0.15))
+	for i in count + 1:
+		var t := float(i) / count
+		var sag := sin(t * PI) * 0.55
+		var p := a.lerp(b, t) - Vector3(0, sag, 0)
+		if i < count:
+			var next := a.lerp(b, float(i + 1) / count) - Vector3(0, sin(float(i + 1) / count * PI) * 0.55, 0)
+			var cord := BoxMesh.new()
+			cord.size = Vector3(0.025, 0.025, p.distance_to(next))
+			var cord_node := _add_mesh("Cord", cord, (p + next) * 0.5, string_mat)
+			cord_node.look_at_from_position((p + next) * 0.5, next, Vector3.UP)
+			var pennant := _add_mesh("Pennant", flag, (p + next) * 0.5 - Vector3(0, 0.22, 0), _flat(colors[i % colors.size()]))
+			pennant.rotation = Vector3(PI, PI / 2.0, 0)
+
+
+## Tall banners on both sides of the path near the portal and the gate.
+func _route_banners() -> void:
+	if layout.routes.is_empty():
+		return
+	var route := RoutePath.new(layout.routes[0])
+	var pole := CylinderMesh.new()
+	pole.top_radius = 0.06
+	pole.bottom_radius = 0.08
+	pole.height = 3.6
+	var cloth := BoxMesh.new()
+	cloth.size = Vector3(0.75, 1.5, 0.04)
+	var tip := SphereMesh.new()
+	tip.radius = 0.14
+	tip.height = 0.28
+	var colors: Array[Color] = [look["accent"], look["gate"].darkened(0.1)]
+	var k := 0
+	for d: float in [1.6, route.length - 2.4]:
+		var at := route.sample(d)
+		var dir := route.direction_at(d)
+		var side := Vector3(-dir.z, 0.0, dir.x)
+		for sign_value: float in [-1.0, 1.0]:
+			var p := at + side * sign_value * (layout.route_width * 0.5 + 0.75)
+			var group := _group("Banner", p, rad_to_deg(atan2(dir.x, dir.z)) + 90.0)
+			_add_mesh("Pole", pole, Vector3(0, 1.8, 0), _flat(Color(0.4, 0.26, 0.15)), group)
+			_add_mesh("Tip", tip, Vector3(0, 3.7, 0), _flat(look["gate"]), group)
+			_add_mesh("Cloth", cloth, Vector3(0.42, 2.7, 0), _flat(colors[k % 2]), group)
+			_add_mesh("Trim", BoxMesh.new(), Vector3(0.42, 1.95, 0), _flat(look["gate"]), group).scale = Vector3(0.78, 0.12, 0.06)
+			k += 1
+
+
+## A stone archway over the path a little way from the portal, with a glowing
+## keystone in the stage's accent colour.
+func _route_arch() -> void:
+	if layout.routes.is_empty():
+		return
+	var route := RoutePath.new(layout.routes[0])
+	var d := 4.4
+	var dir := route.direction_at(d)
+	var group := _group("Arch", route.sample(d), rad_to_deg(atan2(dir.x, dir.z)) + 90.0)
+	var stone := EnvironmentMaterials.make(EnvironmentMaterials.Surface.ROCK, (look["curb"] as Color).lightened(0.3), 0.5, true)
+	var half := layout.route_width * 0.5 + 0.5
+	var pillar := BoxMesh.new()
+	pillar.size = Vector3(0.5, 2.8, 0.55)
+	var base := BoxMesh.new()
+	base.size = Vector3(0.7, 0.35, 0.75)
+	for sign_value: float in [-1.0, 1.0]:
+		# Pillars stand on the path's two sides (local z is across the path).
+		_add_mesh("Base", base, Vector3(0, 0.18, sign_value * half), stone, group)
+		_add_mesh("Pillar", pillar, Vector3(0, 1.5, sign_value * half), stone, group)
+	var lintel := BoxMesh.new()
+	lintel.size = Vector3(0.6, 0.45, half * 2.0 + 0.8)
+	_add_mesh("Lintel", lintel, Vector3(0, 3.1, 0), stone, group)
+	var key := PrismMesh.new()
+	key.size = Vector3(0.5, 0.6, 0.3)
+	_add_mesh("Keystone", key, Vector3(0, 3.62, 0), EnvironmentMaterials.glow(look["accent"], 1.8), group).rotation.y = PI / 2.0
+	var light := OmniLight3D.new()
+	light.light_color = look["accent"]
+	light.light_energy = 0.8
+	light.omni_range = 3.0
+	light.position = Vector3(0, 3.4, 0)
+	group.add_child(light)
+
+
+func _crystal_cluster(at: Vector3, size: float) -> void:
+	var group := _group("StageCrystals", at, _rng.randf_range(0.0, 360.0))
+	var accent: Color = look["accent"]
+	var rock := SphereMesh.new()
+	rock.radius = 0.7 * size
+	rock.height = 0.6 * size
+	rock.radial_segments = 8
+	rock.rings = 4
+	_add_mesh("Base", rock, Vector3(0, 0.1, 0), EnvironmentMaterials.make(EnvironmentMaterials.Surface.ROCK, Color(0.8, 0.78, 0.82), 0.8), group)
+	for i in 5:
+		var shard := PrismMesh.new()
+		var h := size * (2.0 if i == 0 else _rng.randf_range(0.8, 1.4))
+		shard.size = Vector3(0.38 * size, h, 0.38 * size)
+		var offset := Vector3.ZERO if i == 0 else Vector3(cos(i * 1.6) * 0.42, 0, sin(i * 1.6) * 0.42) * size
+		var piece := _add_mesh("Crystal", shard, offset + Vector3(0, h * 0.45, 0), EnvironmentMaterials.glow(accent.lerp(Color.WHITE, 0.15 * (i % 2)), 1.1), group)
+		piece.rotation_degrees = Vector3(0 if i == 0 else _rng.randf_range(-25, 25), _rng.randf_range(0, 90), 0 if i == 0 else _rng.randf_range(-25, 25))
+	var light := OmniLight3D.new()
+	light.light_color = accent
+	light.light_energy = 1.0
+	light.omni_range = 3.2
+	light.position = Vector3(0, 1.2, 0)
+	group.add_child(light)
+
+
+func _gear_tower(at: Vector3) -> void:
+	var group := _group("GearTower", at, _rng.randf_range(-30.0, 30.0))
+	var brass := _flat(Color(0.86, 0.6, 0.24))
+	var iron := _flat(Color(0.36, 0.32, 0.3))
+	var post := BoxMesh.new()
+	post.size = Vector3(0.5, 2.2, 0.5)
+	_add_mesh("Post", post, Vector3(0, 1.1, 0), iron, group)
+	var gear := Node3D.new()
+	gear.name = "Gear"
+	gear.position = Vector3(0, 2.0, 0.35)
+	group.add_child(gear)
+	var disc := CylinderMesh.new()
+	disc.top_radius = 0.9
+	disc.bottom_radius = 0.9
+	disc.height = 0.2
+	disc.radial_segments = 16
+	_add_mesh("Disc", disc, Vector3.ZERO, brass, gear).rotation.x = PI / 2.0
+	var tooth := BoxMesh.new()
+	tooth.size = Vector3(0.3, 0.3, 0.2)
+	for k in 10:
+		var a := TAU * k / 10.0
+		_add_mesh("Tooth", tooth, Vector3(cos(a), sin(a), 0) * 1.0, brass, gear).rotation.z = a
+	var hub := CylinderMesh.new()
+	hub.top_radius = 0.25
+	hub.bottom_radius = 0.25
+	hub.height = 0.32
+	_add_mesh("Hub", hub, Vector3.ZERO, EnvironmentMaterials.glow(look["accent"], 1.6), gear).rotation.x = PI / 2.0
+	var spin := gear.create_tween().set_loops()
+	spin.tween_property(gear, "rotation:z", TAU, 9.0).as_relative()
+
+
+func _giant_mushroom(at: Vector3, size: float) -> void:
+	var group := _group("Mushroom", at, _rng.randf_range(0.0, 360.0))
+	var stem := CylinderMesh.new()
+	stem.top_radius = 0.22 * size
+	stem.bottom_radius = 0.32 * size
+	stem.height = 1.5 * size
+	_add_mesh("Stem", stem, Vector3(0, 0.75 * size, 0), _flat(Color(0.98, 0.94, 0.84)), group)
+	var cap := SphereMesh.new()
+	cap.radius = 0.95 * size
+	cap.height = 0.95 * size
+	cap.is_hemisphere = true
+	cap.radial_segments = 14
+	cap.rings = 6
+	_add_mesh("Cap", cap, Vector3(0, 1.45 * size, 0), _flat(look["accent"]), group)
+	var dot := SphereMesh.new()
+	dot.radius = 0.13 * size
+	dot.height = 0.16 * size
+	for k in 6:
+		var a := TAU * k / 6.0
+		_add_mesh("Spot", dot, Vector3(cos(a) * 0.55, 1.78, sin(a) * 0.55) * size, EnvironmentMaterials.glow(Color(1.0, 0.98, 0.9), 0.5), group)
+	_add_mesh("Spot", dot, Vector3(0, 2.38, 0) * size, EnvironmentMaterials.glow(Color(1.0, 0.98, 0.9), 0.5), group)
+
+
+func _obelisk(at: Vector3) -> void:
+	var group := _group("Obelisk", at, _rng.randf_range(0.0, 90.0))
+	var stone := EnvironmentMaterials.make(EnvironmentMaterials.Surface.ROCK, (look["curb"] as Color).lightened(0.2), 0.5)
+	var base := BoxMesh.new()
+	base.size = Vector3(1.0, 0.35, 1.0)
+	_add_mesh("Base", base, Vector3(0, 0.18, 0), stone, group)
+	var shaft := CylinderMesh.new()
+	shaft.top_radius = 0.22
+	shaft.bottom_radius = 0.4
+	shaft.height = 2.8
+	shaft.radial_segments = 4
+	_add_mesh("Shaft", shaft, Vector3(0, 1.75, 0), stone, group).rotation.y = PI / 4.0
+	var gem := SphereMesh.new()
+	gem.radius = 0.3
+	gem.height = 0.6
+	gem.radial_segments = 6
+	gem.rings = 3
+	var orb := _add_mesh("Gem", gem, Vector3(0, 3.55, 0), EnvironmentMaterials.glow(look["accent"], 2.0), group)
+	var bob := orb.create_tween().set_loops()
+	bob.tween_property(orb, "position:y", 3.8, 1.6).set_trans(Tween.TRANS_SINE)
+	bob.tween_property(orb, "position:y", 3.55, 1.6).set_trans(Tween.TRANS_SINE)
+	var light := OmniLight3D.new()
+	light.light_color = look["accent"]
+	light.light_energy = 0.9
+	light.omni_range = 3.0
+	light.position = Vector3(0, 3.5, 0)
+	group.add_child(light)
+
+
+func _sun_pillar(at: Vector3) -> void:
+	var group := _group("SunPillar", at, 0.0)
+	var marble := EnvironmentMaterials.make(EnvironmentMaterials.Surface.MARBLE, Color(1.0, 0.97, 0.9), 0.5)
+	var column := CylinderMesh.new()
+	column.top_radius = 0.32
+	column.bottom_radius = 0.36
+	column.height = 2.6
+	column.radial_segments = 12
+	_add_mesh("Column", column, Vector3(0, 1.3, 0), marble, group)
+	var plinth := BoxMesh.new()
+	plinth.size = Vector3(0.95, 0.3, 0.95)
+	_add_mesh("Plinth", plinth, Vector3(0, 0.15, 0), marble, group)
+	_add_mesh("Capital", plinth, Vector3(0, 2.68, 0), _flat(look["gate"]), group)
+	var sun := SphereMesh.new()
+	sun.radius = 0.42
+	sun.height = 0.84
+	_add_mesh("Sun", sun, Vector3(0, 3.35, 0), EnvironmentMaterials.glow(Color(1.0, 0.85, 0.35), 2.4), group)
+	var light := OmniLight3D.new()
+	light.light_color = Color(1.0, 0.85, 0.45)
+	light.light_energy = 1.1
+	light.omni_range = 3.5
+	light.position = Vector3(0, 3.3, 0)
+	group.add_child(light)
 
 
 # --- Distant islands, waterfalls and clouds ------------------------------------------------

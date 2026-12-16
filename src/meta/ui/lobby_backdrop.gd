@@ -1,8 +1,8 @@
 class_name LobbyBackdrop
 extends Control
-## The lobby's living background: the animated night sky (lobby_sky shader),
+## The lobby's living background: the animated daytime sky (lobby_sky shader),
 ## the arena's floating island (pre-rendered by tools/render_lobby_backdrop.gd)
-## gently bobbing in the middle, drifting mist and rising magic motes.
+## gently bobbing in the middle, drifting cloud banks and rising sparkles.
 ## With `still` (reduce motion) nothing moves.
 
 const ISLAND := "res://assets/ui/menu/lobby_island.png"
@@ -45,8 +45,15 @@ func _ready() -> void:
 		_island.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		_island.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		_island.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		_island.self_modulate = Color(0.82, 0.8, 1.0)  # moonlit
 		add_child(_island)
+	# A light parchment veil over the sky behind text-heavy pages.
+	var veil := ColorRect.new()
+	veil.name = "Veil"
+	veil.color = Color(1.0, 0.97, 0.88, 0.55)
+	veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	veil.modulate.a = 0.0
+	add_child(veil)
+	veil.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 42
 	for i in MOTES:
@@ -91,13 +98,13 @@ func _draw() -> void:
 		var y := island_center + 0.22 + 0.05 * (i % 3)
 		var c := Vector2(x * size.x, y * size.y)
 		for k in 4:
-			draw_circle(c + Vector2(k * 46.0 - 70.0, sin(k + i) * 10.0), 60.0 - k * 6.0, Color(0.55, 0.45, 0.85, 0.035))
+			draw_circle(c + Vector2(k * 46.0 - 70.0, sin(k + i) * 10.0), 60.0 - k * 6.0, Color(1.0, 1.0, 1.0, 0.09))
 	# Motes rising and fading.
 	for m in _motes:
 		var y := fposmod(m.y - _time * m.z, 1.0)
 		var x := m.x + sin(_time * 0.7 + m.y * 20.0) * 0.012
 		var fade := sin(y * PI)
-		var color := Color(1.0, 0.85, 0.45) if int(m.w * 10.0) % 3 == 0 else Color(0.6, 0.85, 1.0)
+		var color := Color(1.0, 0.86, 0.35) if int(m.w * 10.0) % 3 == 0 else (Color("b45cff") if int(m.w * 10.0) % 3 == 1 else Color(1, 1, 1))
 		var at := Vector2(x * size.x, y * size.y)
 		draw_circle(at, m.w * 2.6, Color(color, 0.08 * fade))
 		draw_circle(at, m.w * 0.8, Color(color, 0.75 * fade))

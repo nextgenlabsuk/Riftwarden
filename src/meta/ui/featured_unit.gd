@@ -67,7 +67,9 @@ func _refresh() -> void:
 	_plate.text = str(card.get("name", ""))
 	var rarity := str(card.get("rarity", ""))
 	_rarity.text = "%s  ·  %s" % [rarity.to_upper(), str(card.get("faction", "")).to_upper()]
-	_rarity.add_theme_color_override("font_color", MenuTheme.rarity_color(rarity).lightened(0.25))
+	_rarity.add_theme_color_override("font_color", Color.WHITE)
+	_rarity.add_theme_constant_override("outline_size", 5)
+	_rarity.add_theme_color_override("font_outline_color", MenuTheme.INK)
 	queue_redraw()
 
 
@@ -104,7 +106,7 @@ func _draw() -> void:
 	# Rune circle: glow, two rings and a slowly turning dashed ring.
 	for i in 4:
 		_ellipse(feet, Vector2(120 + i * 12, 30 + i * 4), Color(faction_color.lightened(0.3), 0.1 - i * 0.02))
-	_ellipse(feet, Vector2(108, 26), Color(0.05, 0.03, 0.12, 0.6))
+	_ellipse(feet, Vector2(108, 26), Color(MenuTheme.INK, 0.35))
 	_ring(feet, Vector2(108, 26), Color(MenuTheme.GOLD_LIGHT, 0.85), 2.5, 0.0, 1)
 	_ring(feet, Vector2(86, 20), Color(faction_color.lightened(0.4), 0.8), 2.0, _time * 0.4, 12)
 	# Light column behind the figure.

@@ -343,3 +343,42 @@ func _views_while_attacking(view: CardUnitView, offset: Vector3) -> Array[String
 		if not seen.has(view.sprite.view):
 			seen.append(view.sprite.view)
 	return seen
+
+
+func test_every_stage_has_its_own_bright_look() -> void:
+	var world := WorldData.load_default()
+	var seen: Dictionary = {}
+	for stage: Dictionary in world.stages:
+		var id := str(stage.get("id", ""))
+		assert_has(StageLook.ids(), id, "stage %s has a look" % id)
+		var look := StageLook.for_stage(id)
+		var key := (look["grass"] as Color).to_html() + (look["accent"] as Color).to_html()
+		assert_false(seen.has(key), "%s looks different from earlier stages" % id)
+		seen[key] = true
+	assert_eq(StageLook.for_stage("no_such_stage"), StageLook.for_stage(StageLook.DEFAULT_ID))
+
+
+func test_stage_scenery_has_streams_bridges_and_props_off_the_path() -> void:
+	var island := arena.battlefield_view as SkyIsleView
+	var prop_kinds := ["StageCrystals", "GearTower", "Mushroom", "Obelisk", "SunPillar"]
+	for id in StageLook.ids():
+		island.apply_look(StageLook.for_stage(id))
+		island.build(arena.layout, arena.geometry)
+		await wait_frames(1)
+		var counts: Dictionary = {}
+		var props := 0
+		for child in island.get_children():
+			var kind := str(child.get_meta("kind", child.name))
+			counts[kind] = int(counts.get(kind, 0)) + 1
+			if prop_kinds.has(kind):
+				props += 1
+				var p := (child as Node3D).position
+				var route := arena.routes[0]
+				var d := 0.0
+				while d < route.length:
+					assert_true(route.sample(d).distance_to(Vector3(p.x, 0, p.z)) > 1.5, "%s %s stands clear of the path" % [id, kind])
+					d += 0.5
+		assert_eq(int(counts.get("Bridge", 0)), 2, "%s: a bridge where each stream crosses the path" % id)
+		assert_true(int(counts.get("StreamFalls", 0)) == 2 and int(counts.get("Lamp", 0)) == 4 and counts.has("Banner"), "%s has two streams, four lamps and banners" % id)
+		assert_true(props >= 3, "%s has its landmark props" % id)
+	assert_true(island.portal.position.distance_to(arena.routes[0].sample(0.0)) < 0.5, "the portal is still found after a rebuild")

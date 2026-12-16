@@ -1,6 +1,6 @@
 class_name OrnateStyle
 extends StyleBox
-## The menus' panel and button look: a rounded body with a vertical gradient,
+## The menus' panel and button look (bright arena palette): a rounded body with a vertical gradient,
 ## a dark outer rim, a metallic gold border with a light top edge and a darker
 ## bottom edge (so it reads as bevelled), an inner highlight line, an optional
 ## coloured glow and a soft drop shadow.
@@ -8,11 +8,13 @@ extends StyleBox
 ## Drawn with RenderingServer polygons, so it works on the Compatibility
 ## renderer and the web build. Use it anywhere a StyleBox goes.
 
-var top_color: Color = Color(0.17, 0.16, 0.34)
-var bottom_color: Color = Color(0.08, 0.07, 0.18)
-var border_color: Color = Color(0.86, 0.68, 0.31)
+var top_color: Color = Color("f7e7c0")
+var bottom_color: Color = Color("e9cf98")
+var border_color: Color = Color("f0a92e")
 var border_width: float = 2.0
-var rim_color: Color = Color(0.02, 0.02, 0.06, 0.9)
+## The crisp dark-ink outline around everything.
+var rim_color: Color = Color("2b241b")
+var rim_width: float = 2.5
 var radius: float = 14.0
 ## Inner highlight along the top (0 hides it).
 var shine: float = 0.18
@@ -54,6 +56,7 @@ func copy() -> OrnateStyle:
 	style.border_color = border_color
 	style.border_width = border_width
 	style.rim_color = rim_color
+	style.rim_width = rim_width
 	style.radius = radius
 	style.shine = shine
 	style.glow_color = glow_color
@@ -81,11 +84,11 @@ func _draw(to_canvas_item: RID, rect: Rect2) -> void:
 			_fill(ci, rect.grow(grow), r + grow, Color(glow_color, glow_color.a * 0.32 / (i + 1)))
 	# Dark rim, then the gold border as a gradient (light top, dark bottom).
 	_fill(ci, rect, r, rim_color)
-	var gold := rect.grow(-1.0)
+	var gold := rect.grow(-rim_width)
 	if border_width > 0.0:
-		_gradient(ci, gold, r - 1.0, border_color.lightened(0.35), border_color.darkened(0.35))
+		_gradient(ci, gold, r - rim_width, border_color.lightened(0.35), border_color.darkened(0.2))
 	var body := gold.grow(-border_width)
-	_gradient(ci, body, maxf(r - 1.0 - border_width, 0.0), top_color, bottom_color)
+	_gradient(ci, body, maxf(r - rim_width - border_width, 0.0), top_color, bottom_color)
 	if shine > 0.0 and body.size.y > 12.0:
 		var band := Rect2(body.position + Vector2(2, 2), Vector2(body.size.x - 4, minf(body.size.y * 0.42, 40.0)))
 		_gradient(ci, band, maxf(r - border_width - 3.0, 0.0), Color(1, 1, 1, shine), Color(1, 1, 1, 0.0))

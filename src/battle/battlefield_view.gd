@@ -505,6 +505,8 @@ func _build_motes() -> void:
 func _group(node_name: String, at: Vector3, yaw: float) -> Node3D:
 	var group := Node3D.new()
 	group.name = node_name
+	# Siblings with the same name get auto names, so keep the kind as meta.
+	group.set_meta("kind", node_name)
 	add_child(group)
 	group.position = at
 	group.rotation_degrees = Vector3(0, yaw, 0)

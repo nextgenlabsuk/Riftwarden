@@ -159,8 +159,8 @@ func _fit_column() -> void:
 func _build_top_bar() -> Control:
 	var bar := PanelContainer.new()
 	bar.name = "TopBar"
-	var style := MenuTheme.ornate(MenuTheme.PANEL, Color(MenuTheme.PANEL_DARK, 0.96), MenuTheme.GOLD, 2.0, 0.0)
-	style.shine = 0.06
+	var style := MenuTheme.ornate(MenuTheme.SKY.lightened(0.1), MenuTheme.ROYAL, MenuTheme.GOLD, 2.0, 0.0)
+	style.shine = 0.18
 	style.content_margin_left = 12
 	style.content_margin_right = 12
 	style.content_margin_top = 10 + _safe_top()
@@ -202,7 +202,7 @@ func _build_top_bar() -> Control:
 func _currency(row: HBoxContainer, icon: String, color: Color, label_name: String) -> Label:
 	var chip := PanelContainer.new()
 	chip.name = label_name + "Chip"
-	var style := MenuTheme.ornate(MenuTheme.PANEL_DARK, Color(0.02, 0.02, 0.06), Color(color, 0.7), 1.5, 14.0)
+	var style := MenuTheme.ornate(Color(MenuTheme.INK, 0.78), Color(MenuTheme.INK, 0.92), color.darkened(0.1), 1.5, 14.0)
 	style.shine = 0.05
 	style.shadow_size = 0.0
 	style.content_margin_left = 6
@@ -214,7 +214,7 @@ func _currency(row: HBoxContainer, icon: String, color: Color, label_name: Strin
 	box.add_theme_constant_override("separation", 4)
 	chip.add_child(box)
 	box.add_child(CurrencyIcon.new(icon, color, 24, profile.reduce_motion))
-	var value := MenuTheme.label("0", MenuTheme.FONT_SMALL + 1, MenuTheme.TEXT)
+	var value := MenuTheme.label("0", MenuTheme.FONT_SMALL + 1, Color.WHITE)
 	value.name = label_name
 	value.custom_minimum_size.x = 38
 	value.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -244,12 +244,16 @@ func show_tab(index: int, animate: bool = true) -> void:
 	var page := _pages[current_tab]
 	var on_home := TABS[current_tab] == "Home"
 	var island := _backdrop.get_node_or_null("Island") as CanvasItem
+	var veil := _backdrop.get_node("Veil") as CanvasItem
 	var motion := animate and not profile.reduce_motion and previous != current_tab
-	if island != null:
-		if motion:
-			create_tween().tween_property(island, "modulate:a", 1.0 if on_home else 0.18, 0.3)
-		else:
-			island.modulate.a = 1.0 if on_home else 0.18
+	if motion:
+		if island != null:
+			create_tween().tween_property(island, "modulate:a", 1.0 if on_home else 0.25, 0.3)
+		create_tween().tween_property(veil, "modulate:a", 0.0 if on_home else 1.0, 0.3)
+	else:
+		if island != null:
+			island.modulate.a = 1.0 if on_home else 0.25
+		veil.modulate.a = 0.0 if on_home else 1.0
 	if motion:
 		var direction := 1.0 if current_tab > previous else -1.0
 		page.position.x = 70.0 * direction
@@ -433,7 +437,8 @@ func _build_home(page: VBoxContainer) -> void:
 	play.custom_minimum_size.y = 96
 	play.pressed.connect(launch_battle)
 	body.add_child(play)
-	var mode := MenuTheme.label("Trophy Battle  ·  %d waves  ·  %s" % [_wave_count(), profile.arena_name()], MenuTheme.FONT_SMALL, MenuTheme.TEXT_DIM)
+	var mode := MenuTheme.title("Trophy Battle  ·  %d waves  ·  %s" % [_wave_count(), profile.arena_name()], MenuTheme.FONT_SMALL, Color.WHITE)
+	mode.add_theme_constant_override("outline_size", 5)
 	mode.name = "ModeInfo"
 	mode.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	body.add_child(mode)
@@ -498,14 +503,13 @@ func _side_button(node_name: String, icon: String, text: String, badge: int, act
 	button.name = node_name
 	button.custom_minimum_size = Vector2(84, 88)
 	button.tooltip_text = text
-	MenuTheme.style_button(button, MenuTheme.VIOLET.darkened(0.15))
+	MenuTheme.style_button(button, MenuTheme.VIOLET)
 	var normal := button.get_theme_stylebox("normal") as OrnateStyle
 	normal.content_margin_top = 52
 	(button.get_theme_stylebox("pressed") as OrnateStyle).content_margin_top = 52
 	(button.get_theme_stylebox("hover") as OrnateStyle).content_margin_top = 52
 	button.text = text
 	button.add_theme_font_size_override("font_size", 14)
-	button.add_theme_color_override("font_color", MenuTheme.GOLD_LIGHT)
 	var color := MenuTheme.TROPHY if icon == "trophy" else (MenuTheme.GEM if icon == "quests" else MenuTheme.GOLD_LIGHT)
 	var glyph := CurrencyIcon.new(icon, color, 40, profile.reduce_motion)
 	button.add_child(glyph)
@@ -530,7 +534,7 @@ func _rewards_preview() -> Control:
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 6)
 	panel.add_child(box)
-	box.add_child(MenuTheme.label("VICTORY REWARDS", MenuTheme.FONT_SMALL - 2, MenuTheme.GOLD))
+	box.add_child(MenuTheme.label("VICTORY REWARDS", MenuTheme.FONT_SMALL - 2, MenuTheme.HEADER))
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 14)
 	box.add_child(row)
@@ -551,7 +555,7 @@ func _reward_item(row: HBoxContainer, icon: String, color: Color, text: String) 
 	var item := HBoxContainer.new()
 	item.add_theme_constant_override("separation", 4)
 	item.add_child(MenuIcon.new(icon, color, 22))
-	item.add_child(MenuTheme.label(text, MenuTheme.FONT_SMALL, color.lightened(0.2)))
+	item.add_child(MenuTheme.label(text, MenuTheme.FONT_SMALL, color.darkened(0.5)))
 	row.add_child(item)
 
 
@@ -607,7 +611,7 @@ func _build_battle_header() -> Control:
 		art.texture = load(LobbyBackdrop.ISLAND) as Texture2D
 	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	art.modulate = Color(1, 1, 1, 0.38)
+	art.modulate = Color(1, 1, 1, 0.22)
 	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	panel.add_child(art)
 	var box := VBoxContainer.new()
@@ -619,7 +623,7 @@ func _build_battle_header() -> Control:
 	titles.add_theme_constant_override("separation", 0)
 	titles.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(titles)
-	titles.add_child(MenuTheme.label("RANKED MODE", MenuTheme.FONT_SMALL - 2, MenuTheme.GOLD))
+	titles.add_child(MenuTheme.label("RANKED MODE", MenuTheme.FONT_SMALL - 2, MenuTheme.HEADER))
 	titles.add_child(MenuTheme.title("Trophy Battle", MenuTheme.FONT_HUGE))
 	var tally := HBoxContainer.new()
 	tally.name = "TrophyTally"
@@ -638,7 +642,7 @@ func _build_battle_header() -> Control:
 	var bosses := PackedStringArray()
 	for wave: Variant in world.waves.get("boss_waves", []) as Array:
 		bosses.append(str(int(wave)))
-	var info := MenuTheme.wrapped("Solo defence · %d waves · bosses on waves %s · your 5-card deck" % [_wave_count(), " and ".join(bosses)], MenuTheme.FONT_SMALL - 1, MenuTheme.GOLD_LIGHT)
+	var info := MenuTheme.wrapped("Solo defence · %d waves · bosses on waves %s · your 5-card deck" % [_wave_count(), " and ".join(bosses)], MenuTheme.FONT_SMALL - 1, MenuTheme.HEADER)
 	info.name = "Matchmaking"
 	box.add_child(info)
 	var bar_box := Control.new()
@@ -796,7 +800,7 @@ func _build_deck_header() -> Control:
 	deck_panel.add_child(deck_box)
 	var title_row := HBoxContainer.new()
 	deck_box.add_child(title_row)
-	var title := MenuTheme.label("ACTIVE DECK", MenuTheme.FONT_SMALL + 2, MenuTheme.GOLD_LIGHT)
+	var title := MenuTheme.label("ACTIVE DECK", MenuTheme.FONT_SMALL + 2, MenuTheme.HEADER)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title_row.add_child(title)
 	var avg := MenuTheme.chip("Avg. Lv %s" % _avg_level_text(), MenuTheme.GOLD_LIGHT)
@@ -817,7 +821,7 @@ func _build_deck_header() -> Control:
 		title_row.add_child(cancel)
 	deck_box.add_child(_deck_strip(Vector2(118, 158), true))
 	if not swap_card.is_empty():
-		var hint := MenuTheme.label("Swap mode · tap a slot for %s" % registry.get_card(swap_card)["name"], MenuTheme.FONT_SMALL + 1, MenuTheme.GOLD_LIGHT)
+		var hint := MenuTheme.label("Swap mode · tap a slot for %s" % registry.get_card(swap_card)["name"], MenuTheme.FONT_SMALL + 1, MenuTheme.HEADER)
 		hint.name = "SwapHint"
 		hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		deck_box.add_child(hint)
@@ -883,7 +887,7 @@ func _build_deck_tab(body: VBoxContainer) -> void:
 		if filter == "All":
 			chip.text = "ALL"
 			chip.add_theme_font_size_override("font_size", MenuTheme.FONT_SMALL)
-			chip.add_theme_color_override("font_color", MenuTheme.GOLD_LIGHT)
+			chip.add_theme_color_override("font_color", Color.WHITE)
 			chip.add_theme_color_override("font_pressed_color", Color.WHITE)
 		else:
 			var emblem := FactionEmblem.new(filter, 40)
@@ -906,7 +910,7 @@ func _build_deck_tab(body: VBoxContainer) -> void:
 	summary.name = "CollectionSummary"
 	body.add_child(summary)
 	var title := MenuTheme.title(("All factions" if deck_filter == "All" else deck_filter).to_upper(), MenuTheme.FONT_BODY,
-		MenuTheme.GOLD_LIGHT if deck_filter == "All" else MenuTheme.faction_color(deck_filter).lightened(0.35))
+		MenuTheme.GOLD_LIGHT if deck_filter == "All" else MenuTheme.faction_color(deck_filter))
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	summary.add_child(title)
 	summary.add_child(MenuTheme.chip("Collected %d / %d" % [owned, filtered_ids().size()], MenuTheme.GOLD_LIGHT))
@@ -1028,7 +1032,7 @@ func _build_shop_tab(body: VBoxContainer) -> void:
 		var line := HBoxContainer.new()
 		row.add_child(line)
 		line.add_child(MenuIcon.new("gold", MenuTheme.GOLD_LIGHT, 26))
-		var label := MenuTheme.label("%s · %s gold" % [pack["name"], MenuTheme.thousands(int(pack["gold"]))], MenuTheme.FONT_BODY, MenuTheme.GOLD_LIGHT)
+		var label := MenuTheme.label("%s · %s gold" % [pack["name"], MenuTheme.thousands(int(pack["gold"]))], MenuTheme.FONT_BODY, MenuTheme.HEADER)
 		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		line.add_child(label)
 		var buy := Button.new()
@@ -1058,17 +1062,17 @@ func _deal_column(deal: Dictionary) -> Control:
 	else:
 		var panel := PanelContainer.new()
 		panel.custom_minimum_size = Vector2(158, 214)
-		panel.add_theme_stylebox_override("panel", MenuTheme.panel_style(Color(0.24, 0.19, 0.08), MenuTheme.GOLD_LIGHT, 3, 12))
+		panel.add_theme_stylebox_override("panel", MenuTheme.panel_style(Color("ffe08a"), MenuTheme.GOLD, 3, 12))
 		var box := VBoxContainer.new()
 		box.alignment = BoxContainer.ALIGNMENT_CENTER
 		panel.add_child(box)
 		var icon := CenterContainer.new()
 		icon.add_child(MenuIcon.new("gold", MenuTheme.GOLD_LIGHT, 70))
 		box.add_child(icon)
-		var amount := MenuTheme.label(MenuTheme.thousands(int(deal["gold"])), MenuTheme.FONT_TITLE, MenuTheme.GOLD_LIGHT)
+		var amount := MenuTheme.title(MenuTheme.thousands(int(deal["gold"])), MenuTheme.FONT_TITLE, MenuTheme.GOLD_LIGHT)
 		amount.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		box.add_child(amount)
-		var gold_word := MenuTheme.label("GOLD", MenuTheme.FONT_SMALL, MenuTheme.GOLD)
+		var gold_word := MenuTheme.label("GOLD", MenuTheme.FONT_SMALL, MenuTheme.HEADER)
 		gold_word.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		box.add_child(gold_word)
 		column.add_child(panel)
@@ -1172,7 +1176,7 @@ func _chest_offer(type: String) -> Control:
 	var panel := PanelContainer.new()
 	panel.name = "Chest_" + type
 	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	panel.add_theme_stylebox_override("panel", MenuTheme.panel_style(color.darkened(0.72), color.darkened(0.1), 2, 14))
+	panel.add_theme_stylebox_override("panel", MenuTheme.panel_style(color.lightened(0.5), color.darkened(0.1), 3, 14))
 	var box := VBoxContainer.new()
 	box.alignment = BoxContainer.ALIGNMENT_CENTER
 	box.add_theme_constant_override("separation", 4)
@@ -1180,7 +1184,7 @@ func _chest_offer(type: String) -> Control:
 	var art := CenterContainer.new()
 	art.add_child(ChestView.new(type, 100))
 	box.add_child(art)
-	var name_label := MenuTheme.label(str(chest["name"]), MenuTheme.FONT_BODY + 2, color.lightened(0.35))
+	var name_label := MenuTheme.title(str(chest["name"]), MenuTheme.FONT_BODY + 2, color.lightened(0.25))
 	name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(name_label)
 	var pool := "any faction" if faction.is_empty() else faction
@@ -1244,7 +1248,7 @@ func _build_clan_tab(body: VBoxContainer) -> void:
 	clan_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	clan_text.add_theme_constant_override("separation", 2)
 	clan_row.add_child(clan_text)
-	clan_text.add_child(MenuTheme.label("Clans", MenuTheme.FONT_TITLE, MenuTheme.GOLD_LIGHT))
+	clan_text.add_child(MenuTheme.label("Clans", MenuTheme.FONT_TITLE, MenuTheme.HEADER))
 	clan_text.add_child(MenuTheme.wrapped("Joining a clan needs online play, which isn't built yet. The rankings below use sample players.", MenuTheme.FONT_SMALL, MenuTheme.TEXT_DIM))
 
 	body.add_child(MenuTheme.heading("Leaderboards"))
@@ -1280,7 +1284,7 @@ func _build_clan_tab(body: VBoxContainer) -> void:
 		summary = "You are #%d of %d. %s" % [int(mine["rank"]), rows.size(), summary]
 	elif not board_scope.is_empty():
 		summary = "You're not on this board. " + summary
-	var summary_label := MenuTheme.wrapped(summary, MenuTheme.FONT_SMALL + 1, MenuTheme.GOLD_LIGHT)
+	var summary_label := MenuTheme.wrapped(summary, MenuTheme.FONT_SMALL + 1, MenuTheme.HEADER)
 	summary_label.name = "BoardSummary"
 	body.add_child(summary_label)
 	var list := VBoxContainer.new()
@@ -1311,7 +1315,7 @@ func _faction_standings() -> Control:
 	for faction: String in ordered:
 		var row := HBoxContainer.new()
 		row.add_child(FactionEmblem.new(faction, 28))
-		var name_label := MenuTheme.label(faction, MenuTheme.FONT_SMALL + 1, MenuTheme.faction_color(faction).lightened(0.3))
+		var name_label := MenuTheme.label(faction, MenuTheme.FONT_SMALL + 1, MenuTheme.faction_color(faction).darkened(0.35))
 		name_label.custom_minimum_size.x = 170
 		row.add_child(name_label)
 		var bar := MenuTheme.bar(int(totals.get(faction, 0)), top, MenuTheme.faction_color(faction))
@@ -1331,9 +1335,9 @@ func _board_row(row: Dictionary) -> Control:
 	var rank := int(row["rank"])
 	var panel := PanelContainer.new()
 	panel.name = "PlayerRow" if is_player else "Row_%d" % rank
-	var medal := [MenuTheme.TROPHY, Color(0.8, 0.82, 0.86), Color(0.8, 0.52, 0.3)]
+	var medal := [Color("d99a00"), Color("7d8794"), Color("b2642c")]
 	var border := MenuTheme.GOLD_LIGHT if is_player else (medal[rank - 1] as Color if rank <= 3 else MenuTheme.PANEL_LIGHT)
-	var style := MenuTheme.panel_style(Color(0.26, 0.22, 0.1) if is_player else MenuTheme.PANEL, border, 2 if is_player or rank <= 3 else 1, 10)
+	var style := MenuTheme.panel_style(Color("ffe9a8") if is_player else MenuTheme.PANEL, border, 3 if is_player or rank <= 3 else 2, 10)
 	style.content_margin_top = 8
 	style.content_margin_bottom = 8
 	panel.add_theme_stylebox_override("panel", style)
@@ -1348,11 +1352,11 @@ func _board_row(row: Dictionary) -> Control:
 	who.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	who.add_theme_constant_override("separation", 0)
 	line.add_child(who)
-	who.add_child(MenuTheme.label(str(row["name"]), MenuTheme.FONT_BODY, MenuTheme.GOLD_LIGHT if is_player else MenuTheme.TEXT))
+	who.add_child(MenuTheme.label(str(row["name"]), MenuTheme.FONT_BODY, MenuTheme.HEADER if is_player else MenuTheme.TEXT))
 	var clan := str(row["clan"])
 	who.add_child(MenuTheme.label(clan if not clan.is_empty() else "No clan", 13, MenuTheme.TEXT_DIM))
 	line.add_child(MenuIcon.new("trophy", MenuTheme.TROPHY, 20))
-	var trophies := MenuTheme.label(MenuTheme.thousands(int(row["trophies"])), MenuTheme.FONT_BODY, MenuTheme.TROPHY)
+	var trophies := MenuTheme.label(MenuTheme.thousands(int(row["trophies"])), MenuTheme.FONT_BODY, MenuTheme.HEADER)
 	trophies.custom_minimum_size.x = 70
 	trophies.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	line.add_child(trophies)
@@ -1388,7 +1392,7 @@ func _quest_row(quest: Dictionary, list: VBoxContainer) -> Control:
 		reward.append("%d gold" % int(quest["gold"]))
 	if int(quest["gems"]) > 0:
 		reward.append("%d gems" % int(quest["gems"]))
-	text.add_child(MenuTheme.label("Reward: " + " + ".join(reward), MenuTheme.FONT_SMALL, MenuTheme.GOLD_LIGHT))
+	text.add_child(MenuTheme.label("Reward: " + " + ".join(reward), MenuTheme.FONT_SMALL, MenuTheme.HEADER))
 	var claim := Button.new()
 	claim.name = "Claim"
 	claim.text = "Claimed" if claimed else "Claim"
@@ -1535,7 +1539,7 @@ func set_player_name(value: String) -> void:
 func _setting_toggle(node_name: String, icon: String, text: String, value: bool, on_toggle: Callable) -> Control:
 	var row := HBoxContainer.new()
 	row.name = node_name
-	row.add_child(MenuIcon.new(icon, MenuTheme.GOLD_LIGHT, 26))
+	row.add_child(MenuIcon.new(icon, MenuTheme.HEADER, 26))
 	var toggle := CheckButton.new()
 	toggle.name = "Toggle"
 	toggle.text = text
@@ -1543,7 +1547,9 @@ func _setting_toggle(node_name: String, icon: String, text: String, value: bool,
 	toggle.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	toggle.add_theme_font_size_override("font_size", MenuTheme.FONT_SMALL + 1)
 	toggle.add_theme_color_override("font_color", MenuTheme.TEXT)
-	toggle.add_theme_color_override("font_pressed_color", MenuTheme.GOLD_LIGHT)
+	for state in ["font_pressed_color", "font_hover_color", "font_hover_pressed_color", "font_focus_color"]:
+		toggle.add_theme_color_override(state, MenuTheme.TEXT)
+	toggle.add_theme_constant_override("outline_size", 0)
 	for state in ["normal", "pressed", "hover", "hover_pressed", "focus"]:
 		toggle.add_theme_stylebox_override(state, StyleBoxEmpty.new())
 	toggle.toggled.connect(on_toggle)

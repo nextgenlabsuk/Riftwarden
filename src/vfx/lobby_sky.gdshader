@@ -1,14 +1,14 @@
 shader_type canvas_item;
-// The lobby's animated night sky: a navy-to-violet gradient, slowly drifting
-// nebula clouds, a soft aurora band and twinkling stars. Cheap enough for
-// phones (a few noise taps per pixel, no textures).
+// The lobby's bright daytime sky: a clear blue gradient, a warm sun glow with
+// soft rays, slowly drifting cartoon clouds and a pale haze at the horizon.
+// Cheap enough for phones (a few noise taps per pixel, no textures).
 
-uniform vec4 top_color : source_color = vec4(0.03, 0.04, 0.14, 1.0);
-uniform vec4 mid_color : source_color = vec4(0.17, 0.09, 0.33, 1.0);
-uniform vec4 low_color : source_color = vec4(0.05, 0.03, 0.12, 1.0);
-uniform vec4 nebula_a : source_color = vec4(0.42, 0.2, 0.7, 1.0);
-uniform vec4 nebula_b : source_color = vec4(0.15, 0.35, 0.8, 1.0);
-uniform vec4 aurora_color : source_color = vec4(0.35, 0.95, 0.85, 1.0);
+uniform vec4 top_color : source_color = vec4(0.16, 0.6, 0.88, 1.0);
+uniform vec4 mid_color : source_color = vec4(0.42, 0.79, 0.93, 1.0);
+uniform vec4 low_color : source_color = vec4(0.78, 0.93, 0.97, 1.0);
+uniform vec4 sun_color : source_color = vec4(1.0, 0.93, 0.62, 1.0);
+uniform vec4 cloud_shade : source_color = vec4(0.74, 0.86, 0.98, 1.0);
+uniform vec2 sun = vec2(0.82, 0.1);
 uniform float aspect = 0.5625;
 uniform float motion = 1.0;
 
@@ -37,28 +37,22 @@ float fbm(vec2 p) {
 void fragment() {
 	vec2 uv = UV;
 	float t = TIME * motion;
-	// Base gradient: navy at the top, violet glow at 55 %, dark at the bottom.
-	vec3 col = mix(top_color.rgb, mid_color.rgb, smoothstep(0.0, 0.55, uv.y));
-	col = mix(col, low_color.rgb, smoothstep(0.6, 1.0, uv.y));
-	vec2 p = vec2(uv.x / aspect, uv.y) * 2.2;
-	// Nebula.
-	float n = fbm(p + vec2(t * 0.012, -t * 0.006));
-	float n2 = fbm(p * 1.7 - vec2(t * 0.009, 0.0) + 7.3);
-	col += nebula_a.rgb * smoothstep(0.45, 0.85, n) * 0.35 * (1.0 - uv.y * 0.6);
-	col += nebula_b.rgb * smoothstep(0.5, 0.9, n2) * 0.22;
-	// Aurora: a wavy band across the upper third.
-	float wave = 0.24 + 0.05 * sin(uv.x * 6.0 + t * 0.25) + 0.03 * sin(uv.x * 13.0 - t * 0.4);
-	float band = exp(-pow((uv.y - wave) * 14.0, 2.0)) * (0.55 + 0.45 * noise(vec2(uv.x * 8.0, t * 0.2)));
-	col += aurora_color.rgb * band * 0.22;
-	// Stars: one per grid cell, twinkling, fewer near the horizon.
-	vec2 grid = vec2(uv.x / aspect, uv.y) * 70.0;
-	vec2 cell = floor(grid);
-	float h = hash(cell);
-	if (h > 0.9) {
-		vec2 star = cell + vec2(hash(cell + 3.1), hash(cell + 5.7));
-		float d = length(grid - star);
-		float twinkle = 0.55 + 0.45 * sin(t * (1.5 + h * 3.0) + h * 40.0);
-		col += vec3(0.9, 0.92, 1.0) * smoothstep(0.16, 0.0, d) * twinkle * (1.0 - smoothstep(0.35, 0.75, uv.y));
-	}
+	vec3 col = mix(top_color.rgb, mid_color.rgb, smoothstep(0.0, 0.5, uv.y));
+	col = mix(col, low_color.rgb, smoothstep(0.5, 1.0, uv.y));
+	// Sun glow and slowly turning rays.
+	vec2 d = vec2((uv.x - sun.x) / aspect, uv.y - sun.y);
+	float dist = length(d);
+	float angle = atan(d.y, d.x);
+	float rays = 0.5 + 0.5 * sin(angle * 12.0 + t * 0.15);
+	col += sun_color.rgb * (exp(-dist * 4.0) * 0.55 + rays * exp(-dist * 2.2) * 0.12);
+	// Two layers of puffy clouds drifting at different speeds.
+	vec2 p = vec2(uv.x / aspect, uv.y * 2.6);
+	float c1 = fbm(p * 1.4 + vec2(t * 0.015, 0.0));
+	float c2 = fbm(p * 2.3 + vec2(t * 0.03, 3.7));
+	float band = smoothstep(0.05, 0.3, uv.y) * (1.0 - smoothstep(0.75, 0.95, uv.y));
+	float cloud = smoothstep(0.52, 0.66, c1) * band;
+	float cloud2 = smoothstep(0.58, 0.7, c2) * band * 0.8;
+	vec3 cloud_col = mix(vec3(1.0), cloud_shade.rgb, smoothstep(0.6, 0.85, c1));
+	col = mix(col, cloud_col, max(cloud, cloud2) * 0.9);
 	COLOR = vec4(col, 1.0);
 }

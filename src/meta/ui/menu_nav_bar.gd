@@ -17,7 +17,7 @@ var _reduce_motion: bool = false
 func setup(tabs: Array[String], icons: Array[String], reduce_motion: bool) -> MenuNavBar:
 	name = "BottomNav"
 	_reduce_motion = reduce_motion
-	var bar := MenuTheme.ornate(MenuTheme.PANEL, MenuTheme.PANEL_DARK, MenuTheme.GOLD, 2.0, 0.0)
+	var bar := MenuTheme.ornate(MenuTheme.PANEL_LIGHT, MenuTheme.SAND, MenuTheme.GOLD, 2.0, 0.0)
 	bar.shadow_size = 0.0
 	bar.shine = 0.08
 	bar.content_margin_left = 6
@@ -40,14 +40,14 @@ func setup(tabs: Array[String], icons: Array[String], reduce_motion: bool) -> Me
 		button.add_theme_font_size_override("font_size", MenuTheme.FONT_SMALL)
 		button.add_theme_color_override("font_color", MenuTheme.TEXT_DIM)
 		button.add_theme_color_override("font_hover_color", MenuTheme.TEXT)
-		button.add_theme_color_override("font_pressed_color", MenuTheme.GOLD_LIGHT)
-		button.add_theme_color_override("font_hover_pressed_color", MenuTheme.GOLD_LIGHT)
-		button.add_theme_color_override("font_outline_color", Color(0.05, 0.02, 0.1))
-		button.add_theme_constant_override("outline_size", 4)
+		button.add_theme_color_override("font_pressed_color", Color.WHITE)
+		button.add_theme_color_override("font_hover_pressed_color", Color.WHITE)
+		button.add_theme_color_override("font_outline_color", MenuTheme.INK)
+		button.add_theme_constant_override("outline_size", 0)
 		var empty := StyleBoxEmpty.new()
 		empty.content_margin_top = 40
 		empty.content_margin_bottom = 4
-		var plate := MenuTheme.ornate(MenuTheme.VIOLET.lightened(0.1), MenuTheme.PANEL_DARK, MenuTheme.GOLD_LIGHT, 2.0, 14.0)
+		var plate := MenuTheme.ornate(MenuTheme.SKY.lightened(0.2), MenuTheme.ROYAL, MenuTheme.GOLD_LIGHT, 3.0, 16.0)
 		plate.with_glow(Color(MenuTheme.GOLD_LIGHT, 0.7), 8.0)
 		plate.content_margin_top = 40
 		plate.content_margin_bottom = 4
@@ -79,6 +79,7 @@ func select(index: int, animate: bool = true) -> void:
 		var button := buttons[i]
 		button.set_pressed_no_signal(on)
 		_icons[i].color = MenuTheme.GOLD_LIGHT if on else MenuTheme.TEXT_DIM
+		button.add_theme_constant_override("outline_size", 5 if on else 0)
 		_icons[i].queue_redraw()
 		var stretch := SELECTED_STRETCH if on else 1.0
 		if animate and not _reduce_motion and previous >= 0:

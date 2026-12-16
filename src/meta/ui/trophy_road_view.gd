@@ -93,7 +93,7 @@ func _draw() -> void:
 		if point.y >= player:
 			filled.append(point)
 	if filled.size() >= 2:
-		draw_polyline(filled, MenuTheme.GOLD_DARK, 16.0, true)
+		draw_polyline(filled, MenuTheme.INK, 16.0, true)
 		draw_polyline(filled, MenuTheme.TROPHY, 8.0, true)
 	var font := get_theme_default_font()
 	for node in nodes:
@@ -152,14 +152,14 @@ func _stage_card(node: Dictionary, number: int) -> Control:
 	panel.name = "Stage_" + str(node["id"])
 	var style := MenuTheme.panel_style(MenuTheme.PANEL_LIGHT if reached else MenuTheme.PANEL_DARK,
 		MenuTheme.GOLD if reached else MenuTheme.GOLD_DARK, 3, 16)
-	style.top_color = style.top_color.lerp(Color(0.36, 0.26, 0.12), 0.35 if reached else 0.0)
+	style.top_color = style.top_color.lerp(Color("bfe88f"), 0.5 if reached else 0.0)
 	panel.add_theme_stylebox_override("panel", style)
 	var box := VBoxContainer.new()
 	box.alignment = BoxContainer.ALIGNMENT_CENTER
 	box.add_theme_constant_override("separation", 2)
 	panel.add_child(box)
-	box.add_child(MenuTheme.label("STAGE %d" % number, MenuTheme.FONT_SMALL, MenuTheme.GOLD))
-	var title := MenuTheme.label(str(node["name"]), MenuTheme.FONT_TITLE + 2, MenuTheme.GOLD_LIGHT if reached else MenuTheme.TEXT_DIM)
+	box.add_child(MenuTheme.label("STAGE %d" % number, MenuTheme.FONT_SMALL, MenuTheme.HEADER))
+	var title := MenuTheme.title(str(node["name"]), MenuTheme.FONT_TITLE + 2, MenuTheme.GOLD_LIGHT if reached else Color("d9cbb0"))
 	title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	title.clip_text = true
 	box.add_child(title)
@@ -198,7 +198,7 @@ func _reward_card(node: Dictionary) -> Control:
 	var trophy_row := HBoxContainer.new()
 	trophy_row.add_theme_constant_override("separation", 4)
 	trophy_row.add_child(MenuIcon.new("trophy", MenuTheme.TROPHY, 16))
-	trophy_row.add_child(MenuTheme.label(str(node["trophies"]), MenuTheme.FONT_SMALL, MenuTheme.TROPHY))
+	trophy_row.add_child(MenuTheme.label(str(node["trophies"]), MenuTheme.FONT_SMALL, MenuTheme.HEADER))
 	text.add_child(trophy_row)
 	if claimed:
 		var done := MenuTheme.label("Claimed", MenuTheme.FONT_SMALL, MenuTheme.GOOD)
@@ -215,7 +215,7 @@ func _reward_card(node: Dictionary) -> Control:
 			claim.text = "Slots full"
 			claim.tooltip_text = "Open a chest to make room"
 		else:
-			claim.add_theme_stylebox_override("normal", MenuTheme.button_style(Color(0.2, 0.42, 0.24), MenuTheme.GOOD))
+			claim.add_theme_stylebox_override("normal", MenuTheme.button_style(MenuTheme.GOOD, MenuTheme.GOLD_LIGHT))
 		claim.pressed.connect(func() -> void: claim_requested.emit(id))
 		row.add_child(claim)
 	else:
@@ -234,7 +234,7 @@ func _reward_icon(reward: Dictionary) -> Control:
 		return tile
 	var holder := CenterContainer.new()
 	holder.custom_minimum_size = Vector2(64, 64)
-	var color := MenuTheme.GOLD_LIGHT
+	var color := MenuTheme.GOLD
 	var icon := "gold"
 	match kind:
 		"gems":
