@@ -1,0 +1,66 @@
+# ArenaMap (2D portrait arena from JSON)
+
+`scenes/ArenaMap.tscn` + `src/arena_map/arena_map.gd` build a 720×1280 portrait
+arena at runtime from `data/arenas/enchanted_courtyard.json`. It is a standalone
+scene: the current 3D card arena (`scenes/card_arena.tscn`) is unchanged and
+still the one the menu opens.
+
+## What is read from the JSON
+
+| JSON field | Used for |
+|---|---|
+| `viewport` | map size; the built-in `Camera` fits it into any window (`fit_camera`) |
+| `grid_config.slots` | one `ArenaSlot` (Area2D, tappable) per entry, centred on `x,y` |
+| `grid_config.tile_size_px` | slot size and collision shape |
+| `enemy_path.waypoints` | `EnemyPath` (Path2D) Curve2D, in `index` order |
+| `enemy_path.path_width_px` | road width |
+| `enemy_path.spawn_point` / `goal_point` | `SpawnPoint` (portal) and `GoalPoint` (gate) markers |
+| `ui_zones` | dashed placeholder outlines (`show_ui_zones`), `get_ui_zone(name)` |
+| `gameplay_rules_metadata.starting_hearts` | hearts row beside the gate |
+
+`tilemap_layout_12x16` is kept (`get_tile_layout()`) but not drawn: it has 8
+rows, not 16, and its cells do not line up with the pixel coordinates.
+
+## Art slots (Inspector → Art)
+
+Every slot falls back to a placeholder shape while empty.
+
+| Export | Drawn as |
+|---|---|
+| `grass_texture` | tiled over the whole viewport |
+| `courtyard_texture` | tiled inside the arena frame |
+| `path_straight_texture` | road, tiled along each segment; art runs **left → right** |
+| `path_corner_texture` | road corner; art joins the **bottom and right** edges (┌), rotated per turn |
+| `border_texture` | stone wall band around the arena; art runs left → right |
+| `portal_texture`, `gate_texture` | Sprite2D on the markers, scaled to `portal_size` / `gate_size` |
+| `slot_empty_texture`, `slot_selected_texture` | slot pads |
+| `heart_texture` | each heart (lost hearts are greyed) |
+
+## Script API
+
+- Signals: `slot_pressed(slot)`, `selection_changed(slot)`, `map_loaded`.
+- `load_map(path)`, `get_slot(row, col)`, `get_slot_by_id(id)`, `slot_at(point)`,
+  `get_empty_slots()`, `select_slot(slot)`, `spawn_follower()` (a PathFollow2D
+  at the portal; raise `progress` to walk to the gate), `get_path_length()`.
+- `ArenaSlot.place_unit(node)` / `take_unit()` park a unit node on a pad.
+
+Tapping a slot selects it; tapping it again clears the selection. Summon and
+merge rules stay in the card engine (`docs/CARD_ENGINE.md`); this scene does
+not choose units or tiles.
+
+## Custom additions (presentation only)
+
+- Direction chevrons on the placeholder road, `r,c` slot labels, and the
+  hearts row position (left of the gate) are not in the JSON.
+- The data file was renamed from the supplied file name to
+  `enchanted_courtyard.json`, and its `game_style` value was changed to
+  `merge_tower_defense`, to keep third-party names out of the project.
+
+## Known data issue
+
+Column 4 slots (x = 600, 544–656 px) overlap the right-hand road, whose inner
+edge is at 644 px (676 − 64/2). The grid is 576 px wide from x = 80, but the
+gap between the roads is only 568 px. Left as supplied; fix in the JSON by
+narrowing `slot_spacing_px`/`tile_size_px` or moving the right road out.
+
+Screenshot: `godot --path . --resolution 720x1280 -s res://tests/visual/capture_arena_map.gd -- --out=<png> [--art] [--debug]` (needs xvfb).
