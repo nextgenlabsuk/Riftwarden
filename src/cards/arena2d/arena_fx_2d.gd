@@ -80,6 +80,28 @@ func beam(a: Vector2, b: Vector2, colour: Color, lifetime: float = 0.3, width: f
 	tween.tween_callback(node.queue_free)
 
 
+## A flat puddle on the ground that fades out (Spore-Spitter's toxic pool).
+func pool(at: Vector2, radius: float, colour: Color, lifetime: float = 1.0) -> void:
+	var node := _Shape.new()
+	node.radius = radius
+	node.colour = colour
+	node.flat = true
+	node.position = at
+	add_child(node)
+	var tween := node.create_tween()
+	tween.tween_property(node, "modulate:a", 0.0, lifetime).set_delay(lifetime * 0.4)
+	tween.tween_callback(node.queue_free)
+
+
+## Shakes the camera for a moment (Rust Juggernaut's slam).
+func shake(camera: Camera2D, strength: float = 4.0) -> void:
+	var tween := camera.create_tween()
+	for i in 4:
+		var push := Vector2(strength if i % 2 == 0 else -strength, strength * 0.5 if i < 2 else -strength * 0.5)
+		tween.tween_property(camera, "offset", push * (1.0 - i * 0.2), 0.03)
+	tween.tween_property(camera, "offset", Vector2.ZERO, 0.04)
+
+
 func float_text(at: Vector2, text: String, colour: Color) -> void:
 	var label := Label.new()
 	label.text = text
@@ -103,12 +125,18 @@ class _Shape:
 	var radius: float = 6.0
 	var colour: Color = Color.WHITE
 	var ring: bool = false
+	var flat: bool = false
 	var line_to: Vector2 = Vector2.ZERO
 
 	func _draw() -> void:
 		if line_to != Vector2.ZERO:
 			draw_line(Vector2.ZERO, line_to, colour, radius)
 			draw_line(Vector2.ZERO, line_to, Color(1, 1, 1, 0.7), radius * 0.35)
+		elif flat:
+			draw_set_transform(Vector2.ZERO, 0.0, Vector2(1.0, 0.45))
+			draw_circle(Vector2.ZERO, radius, colour)
+			draw_circle(Vector2(radius * 0.2, -radius * 0.1), radius * 0.4, Color(colour, colour.a * 0.8).lightened(0.3))
+			draw_set_transform(Vector2.ZERO)
 		elif ring:
 			draw_arc(Vector2.ZERO, radius, 0, TAU, 32, colour, 5.0)
 		else:

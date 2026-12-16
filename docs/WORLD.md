@@ -45,6 +45,8 @@ Each stage also has:
 
 ## Enemies
 
+Stage 1 (Shattered Crossing) uses the five enemies from Luke's 16 Dec spec: Gear Grunt, Spore-Spitter, Rift Creeper, Abyssal Bell-Wraith and Rust Juggernaut. They have 8-direction sprites, absolute stats and scripted waves 1, 2 and 5. See [ENEMIES.md](ENEMIES.md). The roster below is used by stages 2 to 5.
+
 | Enemy | Tier | Kind | HP × | Speed | Mana | Trait |
 | --- | --- | --- | --- | --- | --- | --- |
 | Clockwork Scrapper | minion | normal | 1.0 | 1.0 | 10 | 10% armour |

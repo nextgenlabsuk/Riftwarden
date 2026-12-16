@@ -9,6 +9,7 @@ extends RefCounted
 const DEFAULT_PATH := "res://data/world/world.json"
 const ENEMY_TIERS: Array[String] = ["minion", "miniboss"]
 const ENEMY_KINDS: Array[String] = ["normal", "elite", "saboteur", "miniboss", "boss"]
+const ATTACK_STYLES: Array[String] = ["melee", "ranged", "pulse", "slam"]
 const BOSS_BEHAVIORS: Array[String] = ["tile_stun", "web_traps", "heal_on_nearby_death", "pierce_absorb_burst"]
 
 var schema_version: String = ""
@@ -204,10 +205,19 @@ func _validate_unit_numbers(label: String, entry: Dictionary, faction_ids: Packe
 		errors.append("%s has no name." % label)
 	if not faction_ids.has(str(entry.get("faction", ""))):
 		errors.append("%s has an unknown faction." % label)
-	if float(entry.get("hp_multiplier", 0.0)) <= 0.0:
-		errors.append("%s needs hp_multiplier > 0." % label)
-	if float(entry.get("speed", 0.0)) <= 0.0:
-		errors.append("%s needs speed > 0." % label)
+	var stats := entry.get("stats", {}) as Dictionary
+	if not stats.is_empty():
+		# Absolute stats (Stage 1 enemy spec) replace hp_multiplier and speed.
+		for key: String in ["hp", "speed"]:
+			if float(stats.get(key, 0.0)) <= 0.0:
+				errors.append("%s needs stats.%s > 0." % [label, key])
+		if not ATTACK_STYLES.has(str(stats.get("attack", ""))):
+			errors.append("%s has an unknown stats.attack." % label)
+	else:
+		if float(entry.get("hp_multiplier", 0.0)) <= 0.0:
+			errors.append("%s needs hp_multiplier > 0." % label)
+		if float(entry.get("speed", 0.0)) <= 0.0:
+			errors.append("%s needs speed > 0." % label)
 	if float(entry.get("mana_reward", -1.0)) < 0.0:
 		errors.append("%s needs mana_reward >= 0." % label)
 
@@ -242,6 +252,14 @@ func _validate_stages(faction_ids: PackedStringArray) -> void:
 			var enemy := get_enemy(str(miniboss))
 			if enemy.is_empty() or str(enemy.get("tier", "")) != "miniboss":
 				errors.append("Stage %s miniboss_rotation names an unknown miniboss." % id)
+		var scripted := stage.get("scripted_waves", {}) as Dictionary
+		for key: String in scripted:
+			var groups := (scripted[key] as Dictionary).get("groups", []) as Array
+			if int(key) <= 0 or groups.is_empty():
+				errors.append("Stage %s scripted wave %s needs a wave number and groups." % [id, key])
+			for group: Dictionary in groups:
+				if get_enemy(str(group.get("enemy", ""))).is_empty() or int(group.get("count", 0)) <= 0:
+					errors.append("Stage %s scripted wave %s names an unknown enemy or no count." % [id, key])
 		var bosses := stage.get("bosses", {}) as Dictionary
 		for wave: Variant in boss_waves:
 			var boss_id := str(bosses.get(str(int(wave)), ""))
