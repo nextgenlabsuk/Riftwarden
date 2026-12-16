@@ -100,10 +100,14 @@ func _exit_tree() -> void:
 		profile.changed.disconnect(_on_profile_changed)
 
 
-## Sound on/off and the effects volume from the profile.
+## Effects on/off and volume, and the music, from the profile.
 func apply_audio() -> void:
-	AudioServer.set_bus_mute(0, not profile.sound_on)
-	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(profile.sfx_volume, 0.001)))
+	var bank := Sfx.service()
+	if bank == null:
+		return
+	bank.muted = not profile.sound_on
+	bank.set_sfx_volume(profile.sfx_volume)
+	bank.set_music(profile.music_on, profile.music_volume)
 
 
 # --- Layout ------------------------------------------------------------------
@@ -1483,7 +1487,30 @@ func open_settings() -> MenuModal:
 		apply_audio())
 	slider.drag_ended.connect(func(_changed: bool) -> void: profile.changed.emit())
 	volume_row.add_child(slider)
-	body.add_child(MenuTheme.wrapped("There's no music in the game yet; this covers every sound effect.", 13, MenuTheme.TEXT_DIM))
+	body.add_child(_setting_toggle("MusicToggle", "sound", "Music", profile.music_on, func(value: bool) -> void:
+		profile.music_on = value
+		apply_audio()
+		profile.changed.emit()))
+	var music_row := HBoxContainer.new()
+	music_row.name = "MusicRow"
+	body.add_child(music_row)
+	var music_label := MenuTheme.label("Music volume", MenuTheme.FONT_SMALL + 1, MenuTheme.TEXT)
+	music_label.custom_minimum_size.x = 200
+	music_row.add_child(music_label)
+	var music_slider := HSlider.new()
+	music_slider.name = "MusicVolume"
+	music_slider.min_value = 0.0
+	music_slider.max_value = 1.0
+	music_slider.step = 0.05
+	music_slider.value = profile.music_volume
+	music_slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	music_slider.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	music_slider.custom_minimum_size.y = 32
+	music_slider.value_changed.connect(func(value: float) -> void:
+		profile.music_volume = value
+		apply_audio())
+	music_slider.drag_ended.connect(func(_changed: bool) -> void: profile.changed.emit())
+	music_row.add_child(music_slider)
 
 	body.add_child(MenuTheme.heading("Graphics"))
 	body.add_child(_setting_toggle("BatteryToggle", "eye", "Battery saver (lower battle resolution)", profile.battery_saver, func(value: bool) -> void:

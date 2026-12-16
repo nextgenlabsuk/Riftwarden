@@ -299,7 +299,17 @@ func test_settings_dialog_changes_are_saved_to_the_profile() -> void:
 	var volume := dialog.find_child("Volume", true, false) as HSlider
 	volume.value = 0.3
 	assert_almost_eq(menu.profile.sfx_volume, 0.3, 0.001)
-	assert_almost_eq(db_to_linear(AudioServer.get_bus_volume_db(0)), 0.3, 0.01)
+	assert_almost_eq(Sfx.service().sfx_volume, 0.3, 0.001, "effects volume reaches the sound bank")
+	var music := dialog.find_child("MusicVolume", true, false) as HSlider
+	music.value = 0.25
+	assert_almost_eq(menu.profile.music_volume, 0.25, 0.001)
+	assert_almost_eq(Sfx.service().music_volume, 0.25, 0.001)
+	var music_toggle := dialog.find_child("MusicToggle", true, false).find_child("Toggle", true, false) as CheckButton
+	music_toggle.button_pressed = false
+	assert_false(menu.profile.music_on)
+	assert_false(Sfx.service().music_on, "the Music switch turns the theme off")
+	music_toggle.button_pressed = true
+	assert_true(Sfx.service().music_on)
 	menu.set_player_name("  Skyguard  ")
 	assert_eq(menu.profile.player_name, "Skyguard")
 	assert_eq((menu.find_child("PlayerName", true, false) as Label).text, "Skyguard")
@@ -307,6 +317,7 @@ func test_settings_dialog_changes_are_saved_to_the_profile() -> void:
 	assert_eq(menu.profile.player_name, "Skyguard", "blank names are ignored")
 	assert_not_null(dialog.find_child("ReportProblem", true, false))
 	menu.profile.sfx_volume = 0.8
+	menu.profile.music_volume = 0.5
 	menu.apply_audio()
 
 

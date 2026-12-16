@@ -52,3 +52,17 @@ func test_layered_combat_sounds_are_soft_and_mapped() -> void:
 	assert_eq(SoundBank.attack_event("ig_coil_weaver", "lightning_arc"), &"zap")
 	assert_eq(SoundBank.attack_event("sf_dawn_lancer", "sun_lance"), &"beam")
 	assert_eq(SoundBank.JITTER[&"enemy_hit"], 0.08, "hits vary pitch by 8% either way")
+
+
+func test_the_theme_loops_under_the_effects() -> void:
+	var bank := Sfx.service()
+	assert_not_null(bank)
+	assert_true(bank.has_music(), "Luke's theme is loaded")
+	var song := load(SoundBank.MUSIC_PATH) as AudioStreamOggVorbis
+	assert_not_null(song, "an Ogg Vorbis file, which the web build plays")
+	assert_true(song.get_length() > 60.0, "the full track, not a clip")
+	bank.set_music(true, 0.5)
+	assert_true(bank.music_target_db() < SoundBank.BUS_VOLUME_DB + 6.0, "music sits under the effects")
+	bank.set_sfx_volume(0.5)
+	assert_almost_eq(bank.sfx_volume, 0.5, 0.001)
+	bank.set_sfx_volume(0.8)
