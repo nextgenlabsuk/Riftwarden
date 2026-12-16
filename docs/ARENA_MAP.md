@@ -14,8 +14,9 @@ results are unchanged; only the presentation is 2D:
   disc with the rank badge; twins glow, the selected unit's slot lights up;
 - enemies (`EnemyView2D`) walk the map's Path2D, progress mapped from
   `battle.track_length` onto the curve's length;
-- `ArenaFx2D` draws shots (straight, lobbed or beams per `UnitLook` attack),
-  bursts, captions, star/ward/stun/web tile marks, tethers and road hazards;
+- `ArenaFx2D` draws the board effects: bursts, captions, star/ward/stun/web
+  tile marks, tethers and road hazards, plus each unit's basic attack (see
+  below);
 - the portrait `CardArenaHud` sits on top; the camera fits the arena into the
   HUD's free area, sat just above the Summon dock. The map's placeholder UI
   zones, slot labels and captions are hidden in battle.
@@ -23,6 +24,35 @@ results are unchanged; only the presentation is 2D:
 The 3D arena (`scenes/card_arena.tscn`) is kept, with its tests, but the menu
 no longer opens it. Screenshot: `tests/visual/capture_arena_2d.gd` (same flags
 as `capture_arena.gd`).
+
+## Basic attacks
+
+`src/cards/arena2d/attack_fx_2d.gd` (`AttackFx2D`) gives every `UnitLook`
+attack kind its own 2D look, so a unit is readable from its shots alone:
+a spinning wrench that clangs, three lobbed shells with smoke, claw rakes, a
+tapering gold lance, a jagged bolt that forks, a void orb that implodes, and so
+on. Each is built from primitives in the same dark-outlined style as the board,
+in the unit's `colors[3]` effect colour, so no extra art is needed and crits
+are the same effect at `CRIT_SCALE`.
+
+`CardArena2D._on_unit_attacked` only calls `fx.attack(kind, from, to, colour,
+crit)`. Inside, each kind composes a mover (`_lob`, `_straight`, `_ripple`) and
+an impact (`_clang`, `_blast`, `_implode`…), scheduled with scene tree timers
+so the hit lands when the shot arrives. The pieces are small `AttackFx2D.FxShape`
+nodes with a `style` (`orb`, `bolt`, `leaf`, `claw`, `gear`…) drawn in
+`_draw()`; tweens move and fade them. Everything is guarded against the battle
+ending mid-flight.
+
+To review them all side by side:
+
+```bash
+godot --path . --rendering-driver opengl3 --resolution 1900x1220 --fixed-fps 60 \
+  -s res://tests/visual/capture_attack_fx.gd -- --out=res://build/screenshots/attacks
+```
+
+It writes six frames of a labelled 5×4 grid, one cell per attack kind, so the
+travel and the impact can be checked at known times (`--fixed-fps 60` makes a
+frame an exact 1/60 s).
 
 ## What is read from the JSON
 

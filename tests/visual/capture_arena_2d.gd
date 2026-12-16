@@ -16,6 +16,7 @@ func _capture() -> void:
 	var landscape := false
 	var select := true
 	var fight_steps := 30 * 9
+	var after := 20
 	var deck_arg := ""
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--out="):
@@ -88,7 +89,7 @@ func _capture() -> void:
 	else:
 		arena.selected_tile = -1
 	arena._sync_all()
-	for i in 20:
+	for i in after:
 		await process_frame
 	var image := root.get_texture().get_image()
 	image.save_png(ProjectSettings.globalize_path(out) if out.begins_with("res://") else out)
