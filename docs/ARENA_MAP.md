@@ -1,9 +1,28 @@
 # ArenaMap (2D portrait arena from JSON)
 
 `scenes/ArenaMap.tscn` + `src/arena_map/arena_map.gd` build a 720×1280 portrait
-arena at runtime from `data/arenas/enchanted_courtyard.json`. It is a standalone
-scene: the current 3D card arena (`scenes/card_arena.tscn`) is unchanged and
-still the one the menu opens.
+arena at runtime from `data/arenas/enchanted_courtyard.json`.
+
+## The battle uses it
+
+Since PR 21 the menu's Battle button opens `scenes/card_arena_2d.tscn`
+(`CardArena2D`, `src/cards/arena2d/`). It runs the same `CardBattle` and
+`CardWaveRunner` as the 3D arena, so summon, merge, waves, Mana, hearts and
+results are unchanged; only the presentation is 2D:
+
+- units (`UnitView2D`) stand on the map's slots: card portrait on a faction
+  disc with the rank badge; twins glow, the selected unit's slot lights up;
+- enemies (`EnemyView2D`) walk the map's Path2D, progress mapped from
+  `battle.track_length` onto the curve's length;
+- `ArenaFx2D` draws shots (straight, lobbed or beams per `UnitLook` attack),
+  bursts, captions, star/ward/stun/web tile marks, tethers and road hazards;
+- the portrait `CardArenaHud` sits on top; the camera fits the arena into the
+  HUD's free area, sat just above the Summon dock. The map's placeholder UI
+  zones, slot labels and captions are hidden in battle.
+
+The 3D arena (`scenes/card_arena.tscn`) is kept, with its tests, but the menu
+no longer opens it. Screenshot: `tests/visual/capture_arena_2d.gd` (same flags
+as `capture_arena.gd`).
 
 ## What is read from the JSON
 

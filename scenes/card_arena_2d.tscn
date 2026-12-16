@@ -1,0 +1,24 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://src/cards/arena2d/card_arena_2d.gd" id="1_arena"]
+[ext_resource type="PackedScene" path="res://scenes/ArenaMap.tscn" id="2_map"]
+[ext_resource type="Script" path="res://src/cards/arena2d/arena_fx_2d.gd" id="3_fx"]
+[ext_resource type="Script" path="res://src/cards/presentation/card_arena_hud.gd" id="4_hud"]
+
+[node name="CardArena2D" type="Node2D"]
+script = ExtResource("1_arena")
+
+[node name="Map" parent="." instance=ExtResource("2_map")]
+
+[node name="UnitLayer" type="Node2D" parent="."]
+
+[node name="EnemyLayer" type="Node2D" parent="."]
+
+[node name="Fx" type="Node2D" parent="."]
+script = ExtResource("3_fx")
+
+[node name="Camera" type="Camera2D" parent="."]
+position = Vector2(360, 640)
+
+[node name="Hud" type="CanvasLayer" parent="."]
+script = ExtResource("4_hud")

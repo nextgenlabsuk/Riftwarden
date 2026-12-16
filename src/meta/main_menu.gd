@@ -774,13 +774,13 @@ func _deck_strip(tile_size: Vector2, swap_targets: bool, compact: bool = false) 
 	return row
 
 
-## Opens the card battle arena with the active deck. The arena writes
+## Opens the card battle (2D ArenaMap) with the active deck. The arena writes
 ## trophies, gold, XP and quest progress back to the profile and returns here.
 func launch_battle() -> void:
 	get_window().content_scale_size = BATTLE_SCALE_SIZE
 	if OS.has_feature("mobile"):
 		DisplayServer.screen_set_orientation(DisplayServer.SCREEN_PORTRAIT)
-	var arena := (load("res://scenes/card_arena.tscn") as PackedScene).instantiate() as CardArena
+	var arena := (load(CardArena2D.SCENE_PATH) as PackedScene).instantiate() as CardArena2D
 	arena.profile = profile
 	arena.deck = profile.deck
 	var tree := get_tree()
