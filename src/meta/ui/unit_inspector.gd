@@ -121,7 +121,10 @@ func _build_frame() -> void:
 	_panel = PanelContainer.new()
 	_panel.custom_minimum_size = Vector2(680, 0)
 	var rarity := str(card.get("rarity", ""))
-	_panel.add_theme_stylebox_override("panel", MenuTheme.panel_style(MenuTheme.PANEL, MenuTheme.rarity_color(rarity), 3, 18))
+	var panel_style := MenuTheme.ornate(MenuTheme.PANEL_LIGHT, MenuTheme.PANEL_DARK, MenuTheme.GOLD, 3.0, 22.0)
+	panel_style.with_glow(Color(MenuTheme.rarity_color(rarity), 0.55), 16.0)
+	panel_style.with_margins(16, 16)
+	_panel.add_theme_stylebox_override("panel", panel_style)
 	center.add_child(_panel)
 	var scroll := ScrollContainer.new()
 	scroll.name = "Scroll"
@@ -151,11 +154,14 @@ func _build_content() -> void:
 	header.add_theme_constant_override("separation", 16)
 	box.add_child(header)
 	var frame := PanelContainer.new()
-	var frame_style := MenuTheme.panel_style(MenuTheme.PANEL_DARK, MenuTheme.rarity_color(rarity), 3, 14)
-	frame_style.set_content_margin_all(3)
+	frame.name = "PortraitFrame"
+	var faction_tint := MenuTheme.faction_color(faction)
+	var frame_style := MenuTheme.ornate(faction_tint.darkened(0.35), MenuTheme.PANEL_DARK, MenuTheme.rarity_color(rarity), 4.0, 18.0)
+	frame_style.with_glow(Color(MenuTheme.rarity_color(rarity), 0.8), 12.0)
+	frame_style.set_content_margin_all(5)
 	frame.add_theme_stylebox_override("panel", frame_style)
 	header.add_child(frame)
-	_portrait = UnitPortrait.new().setup(registry, card, Vector2(230, 290))
+	_portrait = UnitPortrait.new().setup(registry, card, Vector2(262, 330))
 	_portrait.name = "Portrait"
 	_portrait.spin = profile == null or not profile.reduce_motion
 	frame.add_child(_portrait)
@@ -172,13 +178,19 @@ func _build_content() -> void:
 	close_row.add_child(faction_label)
 	var close_button := Button.new()
 	close_button.name = "Close"
+	MenuTheme.style_button(close_button, Color(0.55, 0.16, 0.2))
 	var cross := MenuIcon.new("close", MenuTheme.GOLD_LIGHT, 22)
 	close_button.add_child(cross)
-	cross.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	MenuTheme.center(cross)
 	close_button.custom_minimum_size = Vector2(48, 44)
 	close_button.pressed.connect(close)
 	close_row.add_child(close_button)
-	var title := MenuTheme.wrapped(str(card.get("name", "")), MenuTheme.FONT_HUGE, MenuTheme.TEXT)
+	var rarity_line := MenuTheme.title(rarity.to_upper(), MenuTheme.FONT_SMALL, MenuTheme.rarity_color(rarity).lightened(0.25))
+	rarity_line.name = "Rarity"
+	identity.add_child(rarity_line)
+	var title := MenuTheme.title(str(card.get("name", "")), MenuTheme.FONT_HUGE, MenuTheme.GOLD_LIGHT)
+	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	title.custom_minimum_size.x = 100
 	title.name = "CardName"
 	identity.add_child(title)
 	var tags := HFlowContainer.new()
@@ -196,6 +208,7 @@ func _build_content() -> void:
 		var use := Button.new()
 		use.name = "UseInDeck"
 		use.text = "Use in deck"
+		MenuTheme.style_button(use, MenuTheme.ROYAL)
 		use.pressed.connect(func() -> void:
 			use_in_deck.emit(card_id)
 			close())
@@ -330,7 +343,12 @@ func _upgrade_panel(card_id: String, rarity: String) -> Control:
 	button.custom_minimum_size = Vector2(170, 64)
 	button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	if block.is_empty():
-		button.add_theme_stylebox_override("normal", MenuTheme.button_style(Color(0.2, 0.42, 0.24), MenuTheme.GOOD))
+		var go := GlowButton.new()
+		button.free()
+		button = go.setup("Upgrade", Color(0.24, 0.62, 0.3), MenuTheme.FONT_TITLE, profile != null and profile.reduce_motion)
+		button.name = "Upgrade"
+		button.custom_minimum_size = Vector2(170, 64)
+		button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	button.pressed.connect(upgrade)
 	row.add_child(button)
 	return panel

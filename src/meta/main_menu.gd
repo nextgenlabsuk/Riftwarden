@@ -1,18 +1,25 @@
 class_name MainMenu
 extends Control
-## The portrait (9:16) front end: a persistent top bar (trophies, gold, gems,
-## settings) and six tabs: Battle (Trophy Road), Deck (builder and card
-## upgrades), Shop (daily deals and chests), Clan (leaderboards), Quests and
-## Events. Tapping any card opens the UnitInspector. On wide screens the
-## layout stays a centred phone-width column.
+## The portrait (9:16) front end over an animated night sky (LobbyBackdrop):
+## a top bar (player badge with level and XP, trophies, gold, gems, settings),
+## five pages and an illustrated bottom navigation (MenuNavBar).
+##   Home   - the lobby: featured deck unit on the floating island, stage
+##            progress, victory rewards, quick links and the PLAY button.
+##   Units  - the collection and deck builder (filters, levels, upgrades).
+##   Battle - the Trophy Battle mode card, the Faction Clash preview and the
+##            Trophy Road.
+##   Clan   - clan status and the leaderboards.
+##   Shop   - daily offers, chests and gold.
+## Quests and Settings open as dialogs. Tapping any card opens the
+## UnitInspector. On wide screens the layout stays a centred phone column.
 
 ## The front end's display title (from Luke's menu brief). The project and
 ## repository keep the Riftwarden name.
 const GAME_TITLE := "Aetheria"
 const GAME_SUBTITLE := "Clash of Factions"
-const TABS: Array[String] = ["Battle", "Deck", "Shop", "Clan", "Quests", "Events"]
-const TAB_ICONS: Array[String] = ["battle", "deck", "shop", "clan", "quests", "events"]
-## The menu's logical size. The battle scene uses 1920×1080 landscape.
+const TABS: Array[String] = ["Home", "Units", "Battle", "Clan", "Shop"]
+const TAB_ICONS: Array[String] = ["home", "deck", "battle", "clan", "shop"]
+## The menu's logical size. The battle scene uses the same portrait size.
 const MENU_SCALE_SIZE := Vector2i(720, 1280)
 const BATTLE_SCALE_SIZE := Vector2i(720, 1280)
 const COLUMN_WIDTH := 720.0
@@ -20,6 +27,7 @@ const FILTERS: Array[String] = ["All", "Iron & Gear", "Verdant Wilds", "Abyssal 
 ## Leaderboard rows shown before the list is cut (the player's row is always
 ## shown).
 const BOARD_ROWS := 30
+const ISSUES_URL := "https://github.com/nextgenlabsuk/Riftwarden/issues"
 
 var registry: CardRegistry
 var profile: PlayerProfile
@@ -27,6 +35,7 @@ var quests: QuestBoard
 var shop: ShopCatalog
 var road: TrophyRoad
 var leaderboard: Leaderboard
+var world: WorldData
 var current_tab: int = 0
 var deck_filter: String = "All"
 ## Leaderboard scope: "" for global, otherwise a faction name.
@@ -38,14 +47,17 @@ var autosave: bool = true
 ## Time source for chest timers (tests and screenshots override it).
 var clock: Callable = func() -> float: return Time.get_unix_time_from_system()
 
+var _backdrop: LobbyBackdrop
 var _column: VBoxContainer
 var _content: Control
 var _pages: Array[Control] = []
+var _nav: MenuNavBar
 var _nav_buttons: Array[Button] = []
+var _badge: PlayerBadge
 var _trophy_label: Label
 var _gold_label: Label
 var _gems_label: Label
-var _settings: Control
+var _settings: MenuModal
 var _toast: Label
 var _road_scrolled: bool = false
 ## Chest slot -> timer Label, refreshed every second on the Shop tab.
@@ -67,16 +79,18 @@ func _ready() -> void:
 		registry = CardRegistry.load_default()
 	if profile == null:
 		profile = PlayerProfile.load_or_create(registry)
+	world = WorldData.load_default()
 	quests = QuestBoard.new(profile)
 	quests.refresh()
 	shop = ShopCatalog.new(registry, profile)
 	road = TrophyRoad.new(registry, profile)
 	leaderboard = Leaderboard.new(registry, profile)
 	profile.changed.connect(_on_profile_changed)
+	apply_audio()
 	if autosave:
 		profile.save()  # keeps results from a battle that just ended
 	_build()
-	show_tab(0, false)
+	show_tab(tab_index("Home"), false)
 
 
 func _exit_tree() -> void:
@@ -84,18 +98,18 @@ func _exit_tree() -> void:
 		profile.changed.disconnect(_on_profile_changed)
 
 
-func _draw() -> void:
-	# Vertical slate gradient behind everything.
-	var steps := 24
-	for i in steps:
-		var y := size.y * i / steps
-		draw_rect(Rect2(0, y, size.x, size.y / steps + 1), MenuTheme.BG_TOP.lerp(MenuTheme.BG_BOTTOM, float(i) / steps))
+## Sound on/off and the effects volume from the profile.
+func apply_audio() -> void:
+	AudioServer.set_bus_mute(0, not profile.sound_on)
+	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(profile.sfx_volume, 0.001)))
 
 
 # --- Layout ------------------------------------------------------------------
 
 func _build() -> void:
-	resized.connect(queue_redraw)
+	_backdrop = LobbyBackdrop.new(profile.reduce_motion)
+	_backdrop.name = "Backdrop"
+	add_child(_backdrop)
 	var center := CenterContainer.new()
 	add_child(center)
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -119,12 +133,17 @@ func _build() -> void:
 		page.visible = false
 		_content.add_child(page)
 		_pages.append(page)
-	_column.add_child(_build_nav())
+	_nav = MenuNavBar.new().setup(TABS, TAB_ICONS, profile.reduce_motion)
+	_nav.tab_selected.connect(show_tab)
+	_nav_buttons = _nav.buttons
+	_column.add_child(_nav)
 
-	_toast = MenuTheme.label("", MenuTheme.FONT_BODY, MenuTheme.TEXT)
+	_toast = MenuTheme.title("", MenuTheme.FONT_BODY, MenuTheme.TEXT)
 	_toast.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_toast.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	_toast.add_theme_stylebox_override("normal", MenuTheme.panel_style(MenuTheme.PANEL_DARK, MenuTheme.GOLD, 2, 12))
+	_toast.add_theme_constant_override("outline_size", 0)
+	var toast_style := MenuTheme.ornate(MenuTheme.PANEL_LIGHT, MenuTheme.PANEL_DARK, MenuTheme.GOLD, 2.0, 14.0)
+	toast_style.with_margins(18, 10)
+	_toast.add_theme_stylebox_override("normal", toast_style)
 	_toast.modulate.a = 0.0
 	_toast.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_toast)
@@ -140,31 +159,41 @@ func _fit_column() -> void:
 func _build_top_bar() -> Control:
 	var bar := PanelContainer.new()
 	bar.name = "TopBar"
-	var style := MenuTheme.panel_style(MenuTheme.PANEL_DARK, MenuTheme.GOLD_DARK, 0, 0)
-	style.border_width_bottom = 2
-	style.border_color = MenuTheme.GOLD
-	style.content_margin_top = 14
-	style.content_margin_bottom = 14
+	var style := MenuTheme.ornate(MenuTheme.PANEL, Color(MenuTheme.PANEL_DARK, 0.96), MenuTheme.GOLD, 2.0, 0.0)
+	style.shine = 0.06
+	style.content_margin_left = 12
+	style.content_margin_right = 12
+	style.content_margin_top = 10 + _safe_top()
+	style.content_margin_bottom = 10
 	bar.add_theme_stylebox_override("panel", style)
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 8)
+	row.add_theme_constant_override("separation", 6)
 	bar.add_child(row)
-	_trophy_label = _currency(row, "trophy", MenuTheme.TROPHY, "Trophies")
-	_gold_label = _currency(row, "gold", MenuTheme.GOLD_LIGHT, "Gold")
-	_gems_label = _currency(row, "gem", MenuTheme.GEM, "Gems")
+	_badge = PlayerBadge.new().setup(profile)
+	_badge.pressed.connect(func() -> void: open_settings())
+	row.add_child(_badge)
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(spacer)
+	var wallet := VBoxContainer.new()
+	wallet.add_theme_constant_override("separation", 4)
+	row.add_child(wallet)
+	var top := HBoxContainer.new()
+	top.add_theme_constant_override("separation", 6)
+	top.alignment = BoxContainer.ALIGNMENT_END
+	wallet.add_child(top)
+	_trophy_label = _currency(top, "trophy", MenuTheme.TROPHY, "Trophies")
+	_gold_label = _currency(top, "gold", MenuTheme.GOLD_LIGHT, "Gold")
+	_gems_label = _currency(top, "gem", MenuTheme.GEM, "Gems")
 	var settings := Button.new()
 	settings.name = "SettingsButton"
-	settings.toggle_mode = true
+	settings.tooltip_text = "Settings"
+	settings.custom_minimum_size = Vector2(54, 54)
+	MenuTheme.style_button(settings, MenuTheme.PANEL_LIGHT)
 	var gear := MenuIcon.new("gear", MenuTheme.GOLD_LIGHT, 30)
 	settings.add_child(gear)
-	gear.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
-	settings.tooltip_text = "Settings"
-	settings.custom_minimum_size = Vector2(56, 48)
-	settings.add_theme_font_size_override("font_size", 26)
-	settings.toggled.connect(_toggle_settings)
+	MenuTheme.center(gear)
+	settings.pressed.connect(func() -> void: open_settings())
 	row.add_child(settings)
 	_refresh_currencies()
 	return bar
@@ -172,80 +201,87 @@ func _build_top_bar() -> Control:
 
 func _currency(row: HBoxContainer, icon: String, color: Color, label_name: String) -> Label:
 	var chip := PanelContainer.new()
-	chip.add_theme_stylebox_override("panel", MenuTheme.chip_style(color))
+	chip.name = label_name + "Chip"
+	var style := MenuTheme.ornate(MenuTheme.PANEL_DARK, Color(0.02, 0.02, 0.06), Color(color, 0.7), 1.5, 14.0)
+	style.shine = 0.05
+	style.shadow_size = 0.0
+	style.content_margin_left = 6
+	style.content_margin_right = 10
+	style.content_margin_top = 4
+	style.content_margin_bottom = 4
+	chip.add_theme_stylebox_override("panel", style)
 	var box := HBoxContainer.new()
-	box.add_theme_constant_override("separation", 6)
+	box.add_theme_constant_override("separation", 4)
 	chip.add_child(box)
-	box.add_child(MenuIcon.new(icon, color, 22))
-	var value := MenuTheme.label("0", MenuTheme.FONT_BODY, MenuTheme.TEXT)
+	box.add_child(CurrencyIcon.new(icon, color, 24, profile.reduce_motion))
+	var value := MenuTheme.label("0", MenuTheme.FONT_SMALL + 1, MenuTheme.TEXT)
 	value.name = label_name
+	value.custom_minimum_size.x = 38
+	value.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	box.add_child(value)
 	row.add_child(chip)
 	return value
 
 
-func _build_nav() -> Control:
-	var nav := PanelContainer.new()
-	nav.name = "BottomNav"
-	var style := MenuTheme.panel_style(MenuTheme.PANEL_DARK, MenuTheme.GOLD, 0, 0)
-	style.border_width_top = 2
-	style.content_margin_top = 6
-	style.content_margin_bottom = 10
-	style.content_margin_left = 6
-	style.content_margin_right = 6
-	nav.add_theme_stylebox_override("panel", style)
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 4)
-	nav.add_child(row)
-	for i in TABS.size():
-		var button := Button.new()
-		button.name = TABS[i] + "Tab"
-		button.text = TABS[i]
-		button.vertical_icon_alignment = VERTICAL_ALIGNMENT_BOTTOM
-		var icon := MenuIcon.new(TAB_ICONS[i], MenuTheme.GOLD_LIGHT, 26)
-		icon.name = "Icon"
-		button.add_child(icon)
-		icon.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
-		icon.position.y = 8
-		button.toggle_mode = true
-		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		button.custom_minimum_size.y = 76
-		button.add_theme_font_size_override("font_size", MenuTheme.FONT_SMALL + 1)
-		# Room above the label for the drawn icon.
-		var empty := StyleBoxEmpty.new()
-		empty.content_margin_top = 32
-		var active := MenuTheme.button_style(MenuTheme.PANEL_LIGHT, MenuTheme.GOLD)
-		active.content_margin_top = 32
-		button.add_theme_stylebox_override("normal", empty)
-		button.add_theme_stylebox_override("hover", empty)
-		button.add_theme_stylebox_override("pressed", active)
-		button.add_theme_color_override("font_color", MenuTheme.TEXT_DIM)
-		button.pressed.connect(show_tab.bind(i))
-		row.add_child(button)
-		_nav_buttons.append(button)
-	return nav
+## The top safe-area inset (notch) in menu units.
+func _safe_top() -> int:
+	if not OS.has_feature("mobile"):
+		return 0
+	var window := DisplayServer.window_get_size()
+	var safe := DisplayServer.get_display_safe_area()
+	return int(maxi(safe.position.y, 0) * float(MENU_SCALE_SIZE.y) / maxf(window.y, 1.0))
 
 
-## Switches tab with a short slide-and-fade (skipped with reduce motion).
+## Switches tab with a short slide-and-fade (skipped with reduce motion). The
+## floating island shows on Home only; other pages keep the night sky.
 func show_tab(index: int, animate: bool = true) -> void:
 	var previous := current_tab
 	current_tab = clampi(index, 0, TABS.size() - 1)
-	for i in _nav_buttons.size():
-		_nav_buttons[i].set_pressed_no_signal(i == current_tab)
+	_nav.select(current_tab, animate)
 	_rebuild_page(current_tab)
 	for i in _pages.size():
 		_pages[i].visible = i == current_tab
 	var page := _pages[current_tab]
-	if animate and not profile.reduce_motion and previous != current_tab:
+	var on_home := TABS[current_tab] == "Home"
+	var island := _backdrop.get_node_or_null("Island") as CanvasItem
+	var motion := animate and not profile.reduce_motion and previous != current_tab
+	if island != null:
+		if motion:
+			create_tween().tween_property(island, "modulate:a", 1.0 if on_home else 0.18, 0.3)
+		else:
+			island.modulate.a = 1.0 if on_home else 0.18
+	if motion:
 		var direction := 1.0 if current_tab > previous else -1.0
-		page.position.x = 60.0 * direction
+		page.position.x = 70.0 * direction
 		page.modulate.a = 0.0
 		var tween := create_tween().set_parallel().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-		tween.tween_property(page, "position:x", 0.0, 0.24)
+		tween.tween_property(page, "position:x", 0.0, 0.26)
 		tween.tween_property(page, "modulate:a", 1.0, 0.2)
+		_reveal_children(page)
 	else:
 		page.position.x = 0.0
 		page.modulate.a = 1.0
+
+
+## Panels on a freshly opened page rise into place one after another.
+func _reveal_children(page: Control) -> void:
+	var scroll := page.get_node_or_null("Scroll") as ScrollContainer
+	if scroll == null or scroll.get_child_count() == 0:
+		return
+	var body := scroll.get_child(0).get_child(0) as Control
+	if body == null:
+		return
+	var delay := 0.0
+	for child in body.get_children():
+		var item := child as Control
+		if item == null or delay > 0.4:
+			continue
+		item.modulate.a = 0.0
+		var tween := create_tween()
+		tween.tween_interval(delay)
+		tween.tween_property(item, "modulate:a", 1.0, 0.22)
+		delay += 0.06
+
 
 func _rebuild_page(index: int) -> void:
 	var page := _pages[index]
@@ -256,10 +292,13 @@ func _rebuild_page(index: int) -> void:
 		child.queue_free()
 	_chest_timers.clear()
 	var tab_name := TABS[index]
+	if tab_name == "Home":
+		_build_home(page)
+		return
 	if tab_name == "Battle":
-		page.add_child(_padded(_build_battle_header(), 16, 16, 12, 6))
-	elif tab_name == "Deck":
-		page.add_child(_padded(_build_deck_header(), 16, 16, 16, 4))
+		page.add_child(_padded(_build_battle_header(), 14, 14, 12, 6))
+	elif tab_name == "Units":
+		page.add_child(_padded(_build_deck_header(), 14, 14, 12, 4))
 	var scroll := ScrollContainer.new()
 	scroll.name = "Scroll"
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -267,21 +306,16 @@ func _rebuild_page(index: int) -> void:
 	page.add_child(scroll)
 	var body := VBoxContainer.new()
 	body.add_theme_constant_override("separation", 16)
-	scroll.add_child(_padded(body, 16, 16, 12, 16))
+	scroll.add_child(_padded(body, 14, 14, 12, 16))
 	match tab_name:
 		"Battle":
 			_build_battle_tab(body)
-			page.add_child(_padded(_build_battle_footer(), 16, 16, 6, 10))
-		"Deck":
+		"Units":
 			_build_deck_tab(body)
 		"Shop":
 			_build_shop_tab(body)
 		"Clan":
 			_build_clan_tab(body)
-		"Quests":
-			_build_quests_tab(body)
-		"Events":
-			_build_events_tab(body)
 	if tab_name == "Battle" and (not _road_scrolled or scroll_position == 0):
 		_road_scrolled = true
 		_scroll_road_to_player.call_deferred(scroll)
@@ -327,124 +361,370 @@ func _on_profile_changed() -> void:
 func _refresh_currencies() -> void:
 	if _trophy_label == null:
 		return
-	_trophy_label.text = str(profile.trophies)
+	_trophy_label.text = MenuTheme.thousands(profile.trophies)
 	_gold_label.text = _thousands(profile.gold)
 	_gems_label.text = str(profile.gems)
+	if _badge != null:
+		_badge.refresh()
 
-# --- Battle tab: Trophy Road -----------------------------------------------------
 
-## Title, stage and trophy tally above the road.
-func _build_battle_header() -> Control:
+## An ornate card-like panel.
+static func _panel(node_name: String, top: Color = MenuTheme.PANEL_LIGHT, border: Color = MenuTheme.GOLD_DARK, glow: Color = Color(0, 0, 0, 0)) -> PanelContainer:
 	var panel := PanelContainer.new()
-	panel.name = "ArenaBanner"
-	panel.add_theme_stylebox_override("panel", MenuTheme.panel_style(MenuTheme.PANEL_LIGHT, MenuTheme.GOLD, 3, 18))
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 4)
-	panel.add_child(box)
-	var title_row := HBoxContainer.new()
-	title_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	title_row.add_theme_constant_override("separation", 10)
-	box.add_child(title_row)
-	title_row.add_child(FactionEmblem.new(registry.factions[0], 34))
-	title_row.add_child(FactionEmblem.new(registry.factions[1], 34))
-	var title := MenuTheme.label(GAME_TITLE.to_upper(), MenuTheme.FONT_HUGE, MenuTheme.GOLD_LIGHT)
-	title.name = "GameTitle"
-	title.add_theme_constant_override("outline_size", 6)
-	title.add_theme_color_override("font_outline_color", Color(0.2, 0.12, 0.03))
-	title_row.add_child(title)
-	title_row.add_child(FactionEmblem.new(registry.factions[2], 34))
-	title_row.add_child(FactionEmblem.new(registry.factions[3], 34))
-	var subtitle := MenuTheme.label(GAME_SUBTITLE.to_upper(), MenuTheme.FONT_SMALL, MenuTheme.GOLD)
-	subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	box.add_child(subtitle)
+	panel.name = node_name
+	var style := MenuTheme.ornate(Color(top, 0.94), Color(MenuTheme.PANEL_DARK, 0.94), border, 2.0, 16.0)
+	if glow.a > 0.0:
+		style.with_glow(glow, 10.0)
+	panel.add_theme_stylebox_override("panel", style)
+	return panel
 
-	var tally := HBoxContainer.new()
-	tally.add_theme_constant_override("separation", 12)
-	box.add_child(tally)
+# --- Home: the lobby ---------------------------------------------------------------
+
+func _build_home(page: VBoxContainer) -> void:
+	var body := VBoxContainer.new()
+	body.name = "Lobby"
+	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	body.add_theme_constant_override("separation", 10)
+	page.add_child(_padded(body, 14, 14, 10, 12))
+	(body.get_parent() as Control).size_flags_vertical = Control.SIZE_EXPAND_FILL
+	body.add_child(_stage_banner())
+
+	var middle := HBoxContainer.new()
+	middle.name = "Stage"
+	middle.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	middle.add_theme_constant_override("separation", 6)
+	body.add_child(middle)
+	var left := VBoxContainer.new()
+	left.add_theme_constant_override("separation", 12)
+	middle.add_child(left)
+	var unclaimed := 0
+	for period: String in [QuestBoard.DAILY, QuestBoard.WEEKLY]:
+		for quest in quests.quests(period):
+			if quests.is_complete(str(quest["id"])) and not quests.is_claimed(str(quest["id"])):
+				unclaimed += 1
+	left.add_child(_side_button("QuestsButton", "quests", "Quests", unclaimed, show_quests))
+	left.add_child(_side_button("RoadButton", "trophy", "Road", road.claimable_count(), func() -> void: show_tab(tab_index("Battle"))))
+	var featured := FeaturedUnit.new().setup(registry, profile.deck, profile.reduce_motion)
+	featured.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	featured.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	featured.pressed.connect(inspect)
+	featured.item_rect_changed.connect(_sync_island.bind(featured))
+	middle.add_child(featured)
+	var right := VBoxContainer.new()
+	right.add_theme_constant_override("separation", 12)
+	middle.add_child(right)
+	var now: float = clock.call()
+	var ready_chests := 0
+	for slot in profile.chests.size():
+		if shop.chests.is_ready(slot, now):
+			ready_chests += 1
+	right.add_child(_side_button("ChestsButton", "chest", "Chests", ready_chests, func() -> void: show_tab(tab_index("Shop"))))
+	right.add_child(_side_button("RanksButton", "clan", "Ranks", 0, func() -> void: show_tab(tab_index("Clan"))))
+
+	body.add_child(_rewards_preview())
+	var deck_row := HBoxContainer.new()
+	deck_row.add_theme_constant_override("separation", 8)
+	body.add_child(deck_row)
+	var strip := _deck_strip(Vector2(104, 124), false, true)
+	strip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	deck_row.add_child(strip)
+	var play := GlowButton.new().setup("PLAY", MenuTheme.TROPHY, MenuTheme.FONT_HUGE + 10, profile.reduce_motion)
+	play.name = "PlayButton"
+	play.custom_minimum_size.y = 96
+	play.pressed.connect(launch_battle)
+	body.add_child(play)
+	var mode := MenuTheme.label("Trophy Battle  ·  %d waves  ·  %s" % [_wave_count(), profile.arena_name()], MenuTheme.FONT_SMALL, MenuTheme.TEXT_DIM)
+	mode.name = "ModeInfo"
+	mode.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	body.add_child(mode)
+
+
+## Keeps the floating island under the featured unit at any screen size.
+func _sync_island(featured: Control) -> void:
+	if not is_instance_valid(featured) or not featured.is_inside_tree():
+		return
+	var feet := featured.global_position.y + featured.size.y - 90.0
+	_backdrop.set_island_center_y(feet - _backdrop.global_position.y - 40.0)
+
+
+## Stage name and trophy progress, as a ribbon over the sky.
+func _stage_banner() -> Control:
+	var panel := _panel("StageBanner", MenuTheme.PANEL_LIGHT, MenuTheme.GOLD)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 6)
+	panel.add_child(box)
+	var row := HBoxContainer.new()
+	box.add_child(row)
 	var stage_box := VBoxContainer.new()
-	stage_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	stage_box.add_theme_constant_override("separation", 0)
-	tally.add_child(stage_box)
-	stage_box.add_child(MenuTheme.label("STAGE %d" % (profile.arena_index() + 1), MenuTheme.FONT_SMALL, MenuTheme.GOLD))
-	var arena := MenuTheme.label(profile.arena_name(), MenuTheme.FONT_TITLE, MenuTheme.TEXT)
+	stage_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(stage_box)
+	stage_box.add_child(MenuTheme.label("STAGE %d" % (profile.arena_index() + 1), MenuTheme.FONT_SMALL - 2, MenuTheme.GOLD))
+	var arena := MenuTheme.title(profile.arena_name(), MenuTheme.FONT_TITLE)
 	arena.name = "ArenaName"
 	stage_box.add_child(arena)
-	var trophy_chip := PanelContainer.new()
-	trophy_chip.name = "TrophyTally"
-	trophy_chip.add_theme_stylebox_override("panel", MenuTheme.chip_style(MenuTheme.TROPHY))
-	var trophy_row := HBoxContainer.new()
-	trophy_row.add_theme_constant_override("separation", 8)
-	trophy_chip.add_child(trophy_row)
-	trophy_row.add_child(MenuIcon.new("trophy", MenuTheme.TROPHY, 30))
-	var count := MenuTheme.label(MenuTheme.thousands(profile.trophies), MenuTheme.FONT_HUGE - 4, MenuTheme.TROPHY)
+	var tally := HBoxContainer.new()
+	tally.name = "TrophyTally"
+	tally.add_theme_constant_override("separation", 6)
+	tally.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	tally.add_child(CurrencyIcon.new("trophy", MenuTheme.TROPHY, 30, profile.reduce_motion))
+	var count := MenuTheme.title(MenuTheme.thousands(profile.trophies), MenuTheme.FONT_TITLE + 4, MenuTheme.TROPHY)
 	count.name = "TrophyCount"
-	trophy_row.add_child(count)
-	trophy_chip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	tally.add_child(trophy_chip)
-
-	var next_row := HBoxContainer.new()
-	box.add_child(next_row)
+	tally.add_child(count)
+	row.add_child(tally)
 	var at_top := profile.arena_index() >= PlayerProfile.ARENAS.size() - 1
-	var next_text := "Top stage reached" if at_top else "Next stage at %d" % profile.next_arena_trophies()
-	var next := MenuTheme.label(next_text, MenuTheme.FONT_SMALL, MenuTheme.TEXT_DIM)
-	next.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	next_row.add_child(next)
-	var claimable := road.claimable_count()
-	if claimable > 0:
-		var badge := MenuTheme.chip("%d reward%s to claim" % [claimable, "" if claimable == 1 else "s"], MenuTheme.GOOD)
-		badge.name = "ClaimBadge"
-		next_row.add_child(badge)
+	var bar_box := Control.new()
+	bar_box.custom_minimum_size.y = 18
+	box.add_child(bar_box)
 	var trophy_bar := MenuTheme.bar(profile.arena_progress(), 1.0, MenuTheme.TROPHY)
 	trophy_bar.name = "TrophyBar"
 	trophy_bar.step = 0.001
 	trophy_bar.value = profile.arena_progress()
-	box.add_child(trophy_bar)
+	bar_box.add_child(trophy_bar)
+	trophy_bar.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var next := MenuTheme.label("Top stage reached" if at_top else "%d / %d to the next stage" % [profile.trophies, profile.next_arena_trophies()], 12, Color.WHITE)
+	next.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	next.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	next.add_theme_constant_override("outline_size", 3)
+	next.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
+	bar_box.add_child(next)
+	next.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	return panel
+
+
+## A square lobby shortcut with a drawn icon, a label and a count badge.
+func _side_button(node_name: String, icon: String, text: String, badge: int, action: Callable) -> Button:
+	var button := Button.new()
+	button.name = node_name
+	button.custom_minimum_size = Vector2(84, 88)
+	button.tooltip_text = text
+	MenuTheme.style_button(button, MenuTheme.VIOLET.darkened(0.15))
+	var normal := button.get_theme_stylebox("normal") as OrnateStyle
+	normal.content_margin_top = 52
+	(button.get_theme_stylebox("pressed") as OrnateStyle).content_margin_top = 52
+	(button.get_theme_stylebox("hover") as OrnateStyle).content_margin_top = 52
+	button.text = text
+	button.add_theme_font_size_override("font_size", 14)
+	button.add_theme_color_override("font_color", MenuTheme.GOLD_LIGHT)
+	var color := MenuTheme.TROPHY if icon == "trophy" else (MenuTheme.GEM if icon == "quests" else MenuTheme.GOLD_LIGHT)
+	var glyph := CurrencyIcon.new(icon, color, 40, profile.reduce_motion)
+	button.add_child(glyph)
+	glyph.position = Vector2(22, 8)
+	if badge > 0:
+		var dot := MenuTheme.label(str(badge), 13, Color.WHITE)
+		dot.name = "Badge"
+		dot.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		var style := MenuTheme.ornate(Color(0.95, 0.3, 0.3), Color(0.6, 0.08, 0.12), Color.WHITE, 1.5, 12.0)
+		style.with_margins(6, 1)
+		style.shadow_size = 2.0
+		dot.add_theme_stylebox_override("normal", style)
+		button.add_child(dot)
+		dot.position = Vector2(60, -6)
+	button.pressed.connect(action)
+	return button
+
+
+## What a win pays at the current stage, and the next Trophy Road reward.
+func _rewards_preview() -> Control:
+	var panel := _panel("RewardsPreview", MenuTheme.PANEL, MenuTheme.GOLD_DARK)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 6)
+	panel.add_child(box)
+	box.add_child(MenuTheme.label("VICTORY REWARDS", MenuTheme.FONT_SMALL - 2, MenuTheme.GOLD))
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 14)
+	box.add_child(row)
+	_reward_item(row, "trophy", MenuTheme.TROPHY, "+%d" % world.win_trophies())
+	_reward_item(row, "gold", MenuTheme.GOLD_LIGHT, "+%d" % world.win_gold(profile.current_stage()))
+	_reward_item(row, "chest", Color(0.8, 0.55, 0.3), "Bronze Chest" if profile.chests.size() < PlayerProfile.CHEST_SLOTS else "Slots full")
+	_reward_item(row, "events", MenuTheme.GEM, "+%d XP" % PlayerProfile.XP_WIN)
+	var next := _next_road_reward()
+	if not next.is_empty():
+		var line := MenuTheme.label("Next on the Trophy Road: %s at %d trophies" % [road.reward_text(next["reward"]), int(next["trophies"])], 13, MenuTheme.TEXT_DIM)
+		line.name = "NextRoadReward"
+		line.clip_text = true
+		box.add_child(line)
+	return panel
+
+
+func _reward_item(row: HBoxContainer, icon: String, color: Color, text: String) -> void:
+	var item := HBoxContainer.new()
+	item.add_theme_constant_override("separation", 4)
+	item.add_child(MenuIcon.new(icon, color, 22))
+	item.add_child(MenuTheme.label(text, MenuTheme.FONT_SMALL, color.lightened(0.2)))
+	row.add_child(item)
+
+
+## The first unclaimed Trophy Road milestone above the player's trophies.
+func _next_road_reward() -> Dictionary:
+	for node in road.nodes():
+		if node.get("kind", "") == "reward" and int(node.get("trophies", 0)) > profile.trophies:
+			return node
+	return {}
+
+
+func _wave_count() -> int:
+	var count := int(world.waves.get("total", 0))
+	return count if count > 0 else 30
+
+
+## The daily and weekly quests in a dialog.
+func show_quests() -> MenuModal:
+	var modal := MenuModal.new().setup("Quests", 660.0, profile.reduce_motion)
+	modal.name = "QuestsDialog"
+	add_child(modal)
+	_fill_quests(modal.body)
+	modal.closed.connect(func() -> void:
+		if TABS[current_tab] == "Home":
+			_rebuild_page(current_tab))
+	return modal
+
+
+func _fill_quests(body: VBoxContainer) -> void:
+	for child in body.get_children():
+		body.remove_child(child)
+		child.queue_free()
+	for period: String in [QuestBoard.DAILY, QuestBoard.WEEKLY]:
+		var title := "Daily quests" if period == QuestBoard.DAILY else "Weekly quests"
+		body.add_child(MenuTheme.heading(title))
+		var reset_text := "Resets in %s" % (_time_until_midnight() if period == QuestBoard.DAILY else _time_until_monday())
+		var reset := MenuTheme.label(reset_text, MenuTheme.FONT_SMALL, MenuTheme.TEXT_DIM)
+		reset.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		body.add_child(reset)
+		for quest in quests.quests(period):
+			body.add_child(_quest_row(quest, body))
+
+# --- Battle: mode selection and the Trophy Road ----------------------------------
+
+## The Trophy Battle mode card: stage art, description, what you face, what a
+## win pays and the BATTLE button.
+func _build_battle_header() -> Control:
+	var panel := _panel("ArenaBanner", MenuTheme.PANEL_LIGHT, MenuTheme.GOLD, Color(MenuTheme.TROPHY, 0.35))
+	panel.clip_contents = true
+	var art := TextureRect.new()
+	art.name = "ModeArt"
+	if ResourceLoader.exists(LobbyBackdrop.ISLAND):
+		art.texture = load(LobbyBackdrop.ISLAND) as Texture2D
+	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	art.modulate = Color(1, 1, 1, 0.38)
+	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.add_child(art)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 6)
+	panel.add_child(box)
+	var head := HBoxContainer.new()
+	box.add_child(head)
+	var titles := VBoxContainer.new()
+	titles.add_theme_constant_override("separation", 0)
+	titles.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(titles)
+	titles.add_child(MenuTheme.label("RANKED MODE", MenuTheme.FONT_SMALL - 2, MenuTheme.GOLD))
+	titles.add_child(MenuTheme.title("Trophy Battle", MenuTheme.FONT_HUGE))
+	var tally := HBoxContainer.new()
+	tally.name = "TrophyTally"
+	tally.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	tally.add_child(CurrencyIcon.new("trophy", MenuTheme.TROPHY, 30, profile.reduce_motion))
+	var count := MenuTheme.title(MenuTheme.thousands(profile.trophies), MenuTheme.FONT_TITLE + 4, MenuTheme.TROPHY)
+	count.name = "TrophyCount"
+	tally.add_child(count)
+	head.add_child(tally)
+	var stage := profile.current_stage()
+	var stage_line := MenuTheme.title("Stage %d · %s" % [profile.arena_index() + 1, profile.arena_name()], MenuTheme.FONT_BODY, MenuTheme.TEXT)
+	stage_line.name = "ArenaName"
+	box.add_child(stage_line)
+	var description := MenuTheme.wrapped(str(stage.get("description", "")), MenuTheme.FONT_SMALL - 1, MenuTheme.TEXT_DIM)
+	box.add_child(description)
+	var bosses := PackedStringArray()
+	for wave: Variant in world.waves.get("boss_waves", []) as Array:
+		bosses.append(str(int(wave)))
+	var info := MenuTheme.wrapped("Solo defence · %d waves · bosses on waves %s · your 5-card deck" % [_wave_count(), " and ".join(bosses)], MenuTheme.FONT_SMALL - 1, MenuTheme.GOLD_LIGHT)
+	info.name = "Matchmaking"
+	box.add_child(info)
+	var bar_box := Control.new()
+	bar_box.custom_minimum_size.y = 18
+	box.add_child(bar_box)
+	var trophy_bar := MenuTheme.bar(profile.arena_progress(), 1.0, MenuTheme.TROPHY)
+	trophy_bar.name = "TrophyBar"
+	trophy_bar.step = 0.001
+	trophy_bar.value = profile.arena_progress()
+	bar_box.add_child(trophy_bar)
+	trophy_bar.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var at_top := profile.arena_index() >= PlayerProfile.ARENAS.size() - 1
+	var next := MenuTheme.label("Top stage reached" if at_top else "Next stage at %d" % profile.next_arena_trophies(), 12, Color.WHITE)
+	next.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	next.add_theme_constant_override("outline_size", 3)
+	next.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
+	bar_box.add_child(next)
+	next.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var rewards := HBoxContainer.new()
+	rewards.add_theme_constant_override("separation", 14)
+	box.add_child(rewards)
+	_reward_item(rewards, "trophy", MenuTheme.TROPHY, "Win +%d / Loss %d" % [world.win_trophies(), world.loss_trophies()])
+	_reward_item(rewards, "gold", MenuTheme.GOLD_LIGHT, "+%d" % world.win_gold(stage))
+	_reward_item(rewards, "chest", Color(0.8, 0.55, 0.3), "Chest")
+	var claimable := road.claimable_count()
+	if claimable > 0:
+		var badge := MenuTheme.chip("%d reward%s to claim" % [claimable, "" if claimable == 1 else "s"], MenuTheme.GOOD)
+		badge.name = "ClaimBadge"
+		rewards.add_child(badge)
+	var battle_button := GlowButton.new().setup("BATTLE", MenuTheme.TROPHY, MenuTheme.FONT_HUGE + 4, profile.reduce_motion)
+	battle_button.name = "BattleButton"
+	battle_button.custom_minimum_size.y = 84
+	battle_button.pressed.connect(launch_battle)
+	box.add_child(battle_button)
 	return panel
 
 
 func _build_battle_tab(body: VBoxContainer) -> void:
+	body.add_child(_event_card())
+	body.add_child(MenuTheme.heading("Trophy Road"))
 	var view := TrophyRoadView.new().setup(road)
 	view.claim_requested.connect(claim_milestone)
 	view.card_pressed.connect(inspect)
 	body.add_child(view)
 
 
-## Deck preview strip and the big BATTLE button under the road.
-func _build_battle_footer() -> Control:
+## The Weekend Faction Clash event: a preview (no matchmaking yet).
+func _event_card() -> Control:
+	var panel := _panel("FactionClash", MenuTheme.VIOLET, MenuTheme.GEM, Color(MenuTheme.GEM, 0.25))
 	var box := VBoxContainer.new()
-	box.name = "BattleFooter"
-	box.add_theme_constant_override("separation", 8)
-	var deck_row := HBoxContainer.new()
-	box.add_child(deck_row)
-	var deck_title := MenuTheme.label("ACTIVE DECK", MenuTheme.FONT_SMALL, MenuTheme.GOLD_LIGHT)
-	deck_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	deck_row.add_child(deck_title)
-	deck_row.add_child(MenuTheme.label("Avg. Lv %s" % _avg_level_text(), MenuTheme.FONT_SMALL, MenuTheme.TEXT_DIM))
-	var edit := Button.new()
-	edit.name = "EditDeck"
-	edit.text = "Edit"
-	edit.add_theme_font_size_override("font_size", MenuTheme.FONT_SMALL)
-	edit.pressed.connect(func() -> void: show_tab(tab_index("Deck")))
-	deck_row.add_child(edit)
-	box.add_child(_deck_strip(Vector2(118, 150), false))
-	var battle_button := Button.new()
-	battle_button.name = "BattleButton"
-	battle_button.text = "BATTLE"
-	battle_button.custom_minimum_size.y = 92
-	battle_button.add_theme_font_size_override("font_size", MenuTheme.FONT_HUGE + 4)
-	battle_button.add_theme_color_override("font_color", Color(0.18, 0.1, 0.02))
-	battle_button.add_theme_color_override("font_hover_color", Color(0.1, 0.05, 0.0))
-	var style := MenuTheme.button_style(MenuTheme.TROPHY.darkened(0.05), MenuTheme.GOLD_LIGHT)
-	style.set_border_width_all(4)
-	style.shadow_size = 10
-	style.shadow_color = Color(1.0, 0.75, 0.25, 0.35)
-	battle_button.add_theme_stylebox_override("normal", style)
-	var hover := style.duplicate() as StyleBoxFlat
-	hover.bg_color = MenuTheme.GOLD_LIGHT
-	battle_button.add_theme_stylebox_override("hover", hover)
-	battle_button.pressed.connect(launch_battle)
-	box.add_child(battle_button)
-	return box
+	box.add_theme_constant_override("separation", 6)
+	panel.add_child(box)
+	var head := HBoxContainer.new()
+	box.add_child(head)
+	var titles := VBoxContainer.new()
+	titles.add_theme_constant_override("separation", 0)
+	titles.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(titles)
+	titles.add_child(MenuTheme.label("EVENT MODE", MenuTheme.FONT_SMALL - 2, MenuTheme.GEM))
+	titles.add_child(MenuTheme.title("Weekend Faction Clash", MenuTheme.FONT_TITLE))
+	var tag := MenuTheme.chip("Preview · not live yet", MenuTheme.GEM)
+	tag.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	head.add_child(tag)
+	var until := _time_until_saturday()
+	var when := "Planned for Saturday and Sunday" if until == "now" else "Next clash opens in %s" % until
+	var starts := MenuTheme.label(when, MenuTheme.FONT_SMALL, MenuTheme.TEXT)
+	starts.name = "Countdown"
+	box.add_child(starts)
+	var emblems := HBoxContainer.new()
+	emblems.alignment = BoxContainer.ALIGNMENT_CENTER
+	emblems.add_theme_constant_override("separation", 22)
+	box.add_child(emblems)
+	for faction in registry.factions:
+		emblems.add_child(FactionEmblem.new(faction, 54))
+	for line: String in [
+		"Fight for one faction; your deck needs 3+ of its cards.",
+		"Wins add Clash points; the top faction earns a bonus chest.",
+		"Your faction's units deal +10% damage in Clash battles.",
+	]:
+		var row := HBoxContainer.new()
+		row.add_child(MenuIcon.new("bullet", MenuTheme.GEM, 14))
+		var text := MenuTheme.wrapped(line, MenuTheme.FONT_SMALL - 1, MenuTheme.TEXT_DIM)
+		text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(text)
+		box.add_child(row)
+	return panel
 
 
 func _scroll_road_to_player(scroll: ScrollContainer) -> void:
@@ -471,7 +751,7 @@ func claim_milestone(milestone_id: String) -> bool:
 	return true
 
 
-func _deck_strip(tile_size: Vector2, swap_targets: bool) -> Control:
+func _deck_strip(tile_size: Vector2, swap_targets: bool, compact: bool = false) -> Control:
 	var row := HBoxContainer.new()
 	row.name = "DeckStrip"
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -480,6 +760,7 @@ func _deck_strip(tile_size: Vector2, swap_targets: bool) -> Control:
 		var card_id := profile.deck[slot]
 		var tile := _leveled_tile(card_id, tile_size)
 		tile.tag = str(slot + 1)
+		tile.compact = compact
 		tile.highlighted = swap_targets and not swap_card.is_empty()
 		if swap_targets:
 			tile.pressed.connect(func(id: String) -> void: _on_deck_slot_pressed(slot, id))
@@ -490,7 +771,7 @@ func _deck_strip(tile_size: Vector2, swap_targets: bool) -> Control:
 
 
 ## Opens the card battle arena with the active deck. The arena writes
-## trophies, gold and quest progress back to the profile and returns here.
+## trophies, gold, XP and quest progress back to the profile and returns here.
 func launch_battle() -> void:
 	get_window().content_scale_size = BATTLE_SCALE_SIZE
 	if OS.has_feature("mobile"):
@@ -503,7 +784,7 @@ func launch_battle() -> void:
 	tree.current_scene = arena
 	queue_free()
 
-# --- Deck tab ------------------------------------------------------------------
+# --- Units: collection and deck builder ------------------------------------------
 
 ## The sticky active-deck bar at the top of the Deck tab: the 5 cards, the
 ## average card level and the faction balance badge.
@@ -532,7 +813,7 @@ func _build_deck_header() -> Control:
 		cancel.add_theme_font_size_override("font_size", MenuTheme.FONT_SMALL)
 		cancel.pressed.connect(func() -> void:
 			swap_card = ""
-			_rebuild_page(tab_index("Deck")))
+			_rebuild_page(tab_index("Units")))
 		title_row.add_child(cancel)
 	deck_box.add_child(_deck_strip(Vector2(118, 158), true))
 	if not swap_card.is_empty():
@@ -579,34 +860,64 @@ func faction_balance() -> Dictionary:
 
 
 func _build_deck_tab(body: VBoxContainer) -> void:
-	var filters := HFlowContainer.new()
+	var filters := HBoxContainer.new()
 	filters.name = "Filters"
-	filters.add_theme_constant_override("h_separation", 6)
-	filters.add_theme_constant_override("v_separation", 6)
+	filters.add_theme_constant_override("separation", 6)
 	body.add_child(filters)
 	for filter in FILTERS:
 		var chip := Button.new()
 		chip.name = "Filter_" + filter.replace(" ", "").replace("&", "")
-		chip.text = filter
 		chip.toggle_mode = true
 		chip.button_pressed = filter == deck_filter
-		chip.add_theme_font_size_override("font_size", MenuTheme.FONT_SMALL + 1)
+		chip.tooltip_text = filter
+		chip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		chip.custom_minimum_size.y = 64
 		var color := MenuTheme.GOLD if filter == "All" else MenuTheme.faction_color(filter)
-		chip.add_theme_stylebox_override("normal", MenuTheme.chip_style(color.darkened(0.3)))
-		chip.add_theme_stylebox_override("pressed", MenuTheme.chip_style(color.lightened(0.2)))
-		chip.add_theme_stylebox_override("hover", MenuTheme.chip_style(color))
+		var on := MenuTheme.button_ornate(color.darkened(0.25), false, MenuTheme.GOLD_LIGHT)
+		on.with_glow(Color(color.lightened(0.3), 0.8), 8.0)
+		chip.add_theme_stylebox_override("normal", MenuTheme.button_ornate(MenuTheme.PANEL_DARK, false, Color(color, 0.6)))
+		chip.add_theme_stylebox_override("hover", MenuTheme.button_ornate(MenuTheme.PANEL, false, color))
+		chip.add_theme_stylebox_override("pressed", on)
+		chip.add_theme_stylebox_override("hover_pressed", on)
+		MenuTheme.juice(chip)
+		if filter == "All":
+			chip.text = "ALL"
+			chip.add_theme_font_size_override("font_size", MenuTheme.FONT_SMALL)
+			chip.add_theme_color_override("font_color", MenuTheme.GOLD_LIGHT)
+			chip.add_theme_color_override("font_pressed_color", Color.WHITE)
+		else:
+			var emblem := FactionEmblem.new(filter, 40)
+			emblem.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			chip.add_child(emblem)
+			MenuTheme.center(emblem)
+			if filter != deck_filter:
+				emblem.modulate = Color(1, 1, 1, 0.6)
 		chip.pressed.connect(func() -> void:
 			deck_filter = filter
-			_rebuild_page(tab_index("Deck")))
+			_rebuild_page(tab_index("Units")))
 		filters.add_child(chip)
+
+	# Faction or collection summary.
+	var owned := 0
+	for card_id in filtered_ids():
+		if profile.owns(card_id):
+			owned += 1
+	var summary := HBoxContainer.new()
+	summary.name = "CollectionSummary"
+	body.add_child(summary)
+	var title := MenuTheme.title(("All factions" if deck_filter == "All" else deck_filter).to_upper(), MenuTheme.FONT_BODY,
+		MenuTheme.GOLD_LIGHT if deck_filter == "All" else MenuTheme.faction_color(deck_filter).lightened(0.35))
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	summary.add_child(title)
+	summary.add_child(MenuTheme.chip("Collected %d / %d" % [owned, filtered_ids().size()], MenuTheme.GOLD_LIGHT))
 
 	var ready := 0
 	for card_id in registry.all_ids():
 		if CardProgression.can_upgrade(registry, profile, card_id):
 			ready += 1
-	var info := "Tap a card to inspect, upgrade or add it to your deck."
+	var info := "Tap a unit to see its stats, abilities and upgrade."
 	if ready > 0:
-		info = "%d card%s ready to upgrade. %s" % [ready, "" if ready == 1 else "s", info]
+		info = "%d unit%s ready to upgrade. %s" % [ready, "" if ready == 1 else "s", info]
 	var info_label := MenuTheme.wrapped(info, MenuTheme.FONT_SMALL, MenuTheme.GOOD if ready > 0 else MenuTheme.TEXT_DIM)
 	info_label.name = "UpgradeInfo"
 	body.add_child(info_label)
@@ -615,17 +926,34 @@ func _build_deck_tab(body: VBoxContainer) -> void:
 	grid.name = "CollectionGrid"
 	grid.columns = 4
 	grid.add_theme_constant_override("h_separation", 10)
-	grid.add_theme_constant_override("v_separation", 10)
+	grid.add_theme_constant_override("v_separation", 12)
 	body.add_child(grid)
 	if filtered_ids().is_empty():
-		body.add_child(MenuTheme.label("No cards match this filter.", MenuTheme.FONT_BODY, MenuTheme.TEXT_DIM))
-	for card_id in filtered_ids():
+		body.add_child(MenuTheme.label("No units match this filter.", MenuTheme.FONT_BODY, MenuTheme.TEXT_DIM))
+	# Unlocked units first, then locked ones; each group by rarity.
+	var ids := Array(filtered_ids())
+	var order := ["Common", "Rare", "Epic", "Legendary"]
+	ids.sort_custom(func(a: String, b: String) -> bool:
+		if profile.owns(a) != profile.owns(b):
+			return profile.owns(a)
+		return order.find(str(registry.get_card(a)["rarity"])) < order.find(str(registry.get_card(b)["rarity"])))
+	for card_id: String in ids:
 		var tile := _leveled_tile(card_id, Vector2(158, 214))
 		tile.locked = not profile.owns(card_id)
 		if profile.deck.has(card_id):
 			tile.tag = "In deck"
-		tile.pressed.connect(inspect)
+		tile.pressed.connect(_select_tile.bind(tile))
 		grid.add_child(tile)
+
+
+## A tapped tile pops, then the unit's details open.
+func _select_tile(card_id: String, tile: CardTile) -> void:
+	if not profile.reduce_motion and tile.is_inside_tree():
+		tile.pivot_offset = tile.size * 0.5
+		var tween := create_tween().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		tween.tween_property(tile, "scale", Vector2(1.08, 1.08), 0.08)
+		tween.tween_property(tile, "scale", Vector2.ONE, 0.18)
+	inspect(card_id)
 
 
 ## A card tile with its level pill and copies bar.
@@ -1031,19 +1359,9 @@ func _board_row(row: Dictionary) -> Control:
 	return panel
 
 
-# --- Quests tab ------------------------------------------------------------------
+# --- Quests (dialog) -------------------------------------------------------------
 
-func _build_quests_tab(body: VBoxContainer) -> void:
-	for period: String in [QuestBoard.DAILY, QuestBoard.WEEKLY]:
-		var title := "Daily quests" if period == QuestBoard.DAILY else "Weekly quests"
-		body.add_child(MenuTheme.heading(title))
-		var reset_text := "Resets in %s" % (_time_until_midnight() if period == QuestBoard.DAILY else _time_until_monday())
-		body.add_child(MenuTheme.label(reset_text, MenuTheme.FONT_SMALL, MenuTheme.TEXT_DIM))
-		for quest in quests.quests(period):
-			body.add_child(_quest_row(quest))
-
-
-func _quest_row(quest: Dictionary) -> Control:
+func _quest_row(quest: Dictionary, list: VBoxContainer) -> Control:
 	var id := str(quest["id"])
 	var panel := PanelContainer.new()
 	panel.name = "Quest_" + id
@@ -1080,63 +1398,9 @@ func _quest_row(quest: Dictionary) -> Control:
 	claim.pressed.connect(func() -> void:
 		if quests.claim(id):
 			toast("Quest reward claimed")
-		_rebuild_page(current_tab))
+		_fill_quests(list))
 	row.add_child(claim)
 	return panel
-
-
-# --- Events tab ------------------------------------------------------------------
-
-func _build_events_tab(body: VBoxContainer) -> void:
-	var hero := PanelContainer.new()
-	hero.name = "FactionClash"
-	hero.add_theme_stylebox_override("panel", MenuTheme.panel_style(MenuTheme.PANEL_LIGHT, MenuTheme.GOLD, 3, 18))
-	body.add_child(hero)
-	var box := VBoxContainer.new()
-	box.alignment = BoxContainer.ALIGNMENT_CENTER
-	hero.add_child(box)
-	var preview := MenuTheme.label("PREVIEW", MenuTheme.FONT_SMALL, MenuTheme.GEM)
-	preview.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	box.add_child(preview)
-	var title := MenuTheme.label("Weekend Faction Clash", MenuTheme.FONT_HUGE, MenuTheme.GOLD_LIGHT)
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	box.add_child(title)
-	var until := _time_until_saturday()
-	var when := "Planned for Saturday and Sunday" if until == "now" else "Next clash opens in %s" % until
-	var starts := MenuTheme.label(when, MenuTheme.FONT_BODY, MenuTheme.TEXT)
-	starts.name = "Countdown"
-	starts.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	box.add_child(starts)
-	var emblems := GridContainer.new()
-	emblems.columns = 4
-	emblems.add_theme_constant_override("h_separation", 12)
-	box.add_child(emblems)
-	for faction in registry.factions:
-		var column := VBoxContainer.new()
-		column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		column.alignment = BoxContainer.ALIGNMENT_CENTER
-		var center := CenterContainer.new()
-		center.add_child(FactionEmblem.new(faction, 76))
-		column.add_child(center)
-		var name_label := MenuTheme.wrapped(faction, MenuTheme.FONT_SMALL, MenuTheme.faction_color(faction).lightened(0.3))
-		name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		column.add_child(name_label)
-		emblems.add_child(column)
-
-	body.add_child(MenuTheme.heading("How it works"))
-	for line: String in [
-		"Pick one faction to fight for when the event opens on Saturday.",
-		"Your deck must hold at least three cards from that faction.",
-		"Every win adds Clash points to your faction. The top faction on Sunday night earns its fighters a bonus chest.",
-		"Units from your faction get +10% damage during Clash battles.",
-	]:
-		var row := HBoxContainer.new()
-		row.add_child(MenuIcon.new("bullet", MenuTheme.GOLD, 18))
-		var text := MenuTheme.wrapped(line, MenuTheme.FONT_BODY, MenuTheme.TEXT)
-		text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		row.add_child(text)
-		body.add_child(row)
-	body.add_child(MenuTheme.wrapped("This is a preview of a planned event; matchmaking and rewards are not live yet.", MenuTheme.FONT_SMALL, MenuTheme.TEXT_DIM))
 
 
 # --- Inspector, settings and toasts --------------------------------------------
@@ -1147,54 +1411,158 @@ func inspect(card_id: String) -> UnitInspector:
 	inspector.open(registry, card_id, profile.owns(card_id), profile.deck.has(card_id), profile)
 	inspector.use_in_deck.connect(func(id: String) -> void:
 		swap_card = id
-		show_tab(tab_index("Deck")))
+		show_tab(tab_index("Units")))
 	inspector.upgraded.connect(func(id: String) -> void:
 		toast("%s is now Lv %d" % [registry.get_card(id)["name"], profile.level(id)])
 		_rebuild_page(current_tab))
 	return inspector
 
 
-func _toggle_settings(on: bool) -> void:
-	if _settings != null:
-		_settings.queue_free()
-		_settings = null
-	if not on:
-		return
-	var panel := PanelContainer.new()
-	panel.name = "SettingsPanel"
-	panel.add_theme_stylebox_override("panel", MenuTheme.panel_style(MenuTheme.PANEL_LIGHT, MenuTheme.GOLD, 2, 14))
-	panel.position = Vector2(_column.global_position.x + _column.size.x - 336, 86)
-	panel.custom_minimum_size.x = 320
-	var box := VBoxContainer.new()
-	panel.add_child(box)
-	box.add_child(MenuTheme.label("Settings", MenuTheme.FONT_TITLE, MenuTheme.GOLD_LIGHT))
-	var sound := CheckButton.new()
-	sound.text = "Sound effects"
-	sound.button_pressed = profile.sound_on
-	sound.toggled.connect(func(value: bool) -> void:
+## The Settings dialog: audio, graphics, accessibility, account and support.
+func open_settings() -> MenuModal:
+	if _settings != null and is_instance_valid(_settings):
+		return _settings
+	var modal := MenuModal.new().setup("Settings", 620.0, profile.reduce_motion)
+	modal.name = "SettingsPanel"
+	add_child(modal)
+	_settings = modal
+	var body := modal.body
+
+	body.add_child(MenuTheme.heading("Audio"))
+	var sound := _setting_toggle("SoundToggle", "sound", "Sound effects", profile.sound_on, func(value: bool) -> void:
 		profile.sound_on = value
-		AudioServer.set_bus_mute(0, not value)
+		apply_audio()
 		profile.changed.emit())
-	box.add_child(sound)
-	var motion := CheckButton.new()
-	motion.text = "Reduce motion"
-	motion.button_pressed = profile.reduce_motion
-	motion.toggled.connect(func(value: bool) -> void:
+	body.add_child(sound)
+	var volume_row := HBoxContainer.new()
+	volume_row.name = "VolumeRow"
+	body.add_child(volume_row)
+	var volume_label := MenuTheme.label("Effects volume", MenuTheme.FONT_SMALL + 1, MenuTheme.TEXT)
+	volume_label.custom_minimum_size.x = 200
+	volume_row.add_child(volume_label)
+	var slider := HSlider.new()
+	slider.name = "Volume"
+	slider.min_value = 0.0
+	slider.max_value = 1.0
+	slider.step = 0.05
+	slider.value = profile.sfx_volume
+	slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	slider.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	slider.custom_minimum_size.y = 32
+	slider.value_changed.connect(func(value: float) -> void:
+		profile.sfx_volume = value
+		apply_audio())
+	slider.drag_ended.connect(func(_changed: bool) -> void: profile.changed.emit())
+	volume_row.add_child(slider)
+	body.add_child(MenuTheme.wrapped("There's no music in the game yet; this covers every sound effect.", 13, MenuTheme.TEXT_DIM))
+
+	body.add_child(MenuTheme.heading("Graphics"))
+	body.add_child(_setting_toggle("BatteryToggle", "eye", "Battery saver (lower battle resolution)", profile.battery_saver, func(value: bool) -> void:
+		profile.battery_saver = value
+		profile.changed.emit()))
+
+	body.add_child(MenuTheme.heading("Accessibility"))
+	body.add_child(_setting_toggle("MotionToggle", "events", "Reduce motion", profile.reduce_motion, func(value: bool) -> void:
 		profile.reduce_motion = value
-		profile.changed.emit())
-	box.add_child(motion)
-	add_child(panel)
-	_settings = panel
+		profile.changed.emit()
+		toast("Applies the next time the menu opens")))
+
+	body.add_child(MenuTheme.heading("Account"))
+	var name_row := HBoxContainer.new()
+	body.add_child(name_row)
+	name_row.add_child(MenuIcon.new("person", MenuTheme.GOLD_LIGHT, 26))
+	var name_label := MenuTheme.label("Player name", MenuTheme.FONT_SMALL + 1)
+	name_label.custom_minimum_size.x = 160
+	name_row.add_child(name_label)
+	var name_edit := LineEdit.new()
+	name_edit.name = "NameEdit"
+	name_edit.text = profile.player_name
+	name_edit.max_length = 16
+	name_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var edit_style := MenuTheme.ornate(MenuTheme.PANEL_DARK, Color(0.02, 0.02, 0.06), MenuTheme.GOLD_DARK, 1.5, 10.0)
+	edit_style.shine = 0.0
+	edit_style.with_margins(12, 8)
+	name_edit.add_theme_stylebox_override("normal", edit_style)
+	name_edit.add_theme_stylebox_override("focus", edit_style)
+	name_edit.text_submitted.connect(func(_text: String) -> void: set_player_name(name_edit.text))
+	name_edit.focus_exited.connect(func() -> void: set_player_name(name_edit.text))
+	name_row.add_child(name_edit)
+	var info := profile.player_level()
+	var stats := MenuTheme.wrapped("Level %d  ·  %d / %d XP  ·  %s trophies  ·  %d of %d units collected" % [
+		int(info["level"]), int(info["into"]), int(info["needed"]), MenuTheme.thousands(profile.trophies),
+		profile.owned_count(), registry.all_ids().size()], MenuTheme.FONT_SMALL, MenuTheme.TEXT)
+	stats.name = "AccountStats"
+	body.add_child(stats)
+	body.add_child(MenuTheme.wrapped("Earn XP by playing battles (win +%d, loss +%d) and by upgrading units. Progress is saved on this device; there are no online accounts yet." % [PlayerProfile.XP_WIN, PlayerProfile.XP_LOSS], 13, MenuTheme.TEXT_DIM))
+
+	body.add_child(MenuTheme.heading("Support"))
+	var support := HBoxContainer.new()
+	support.add_theme_constant_override("separation", 10)
+	body.add_child(support)
+	var report := Button.new()
+	report.name = "ReportProblem"
+	report.text = "Report a problem"
+	report.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	MenuTheme.style_button(report, MenuTheme.ROYAL)
+	report.pressed.connect(func() -> void: OS.shell_open(ISSUES_URL))
+	support.add_child(report)
+	if not OS.has_feature("web") and not OS.has_feature("mobile"):
+		var quit := Button.new()
+		quit.name = "QuitGame"
+		quit.text = "Quit game"
+		quit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		MenuTheme.style_button(quit, Color(0.55, 0.16, 0.2))
+		quit.pressed.connect(func() -> void:
+			if autosave:
+				profile.save()
+			get_tree().quit())
+		support.add_child(quit)
+	var version := MenuTheme.label("%s: %s  ·  version %s" % [GAME_TITLE, GAME_SUBTITLE, str(ProjectSettings.get_setting("application/config/version", "0.1.0"))], 12, MenuTheme.TEXT_DIM)
+	version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	body.add_child(version)
+	return modal
+
+
+## Renames the player (1 to 16 characters; blank keeps the old name).
+func set_player_name(value: String) -> void:
+	var clean := value.strip_edges().left(16)
+	if clean.is_empty() or clean == profile.player_name:
+		return
+	profile.player_name = clean
+	profile.changed.emit()
+
+
+func _setting_toggle(node_name: String, icon: String, text: String, value: bool, on_toggle: Callable) -> Control:
+	var row := HBoxContainer.new()
+	row.name = node_name
+	row.add_child(MenuIcon.new(icon, MenuTheme.GOLD_LIGHT, 26))
+	var toggle := CheckButton.new()
+	toggle.name = "Toggle"
+	toggle.text = text
+	toggle.button_pressed = value
+	toggle.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	toggle.add_theme_font_size_override("font_size", MenuTheme.FONT_SMALL + 1)
+	toggle.add_theme_color_override("font_color", MenuTheme.TEXT)
+	toggle.add_theme_color_override("font_pressed_color", MenuTheme.GOLD_LIGHT)
+	for state in ["normal", "pressed", "hover", "hover_pressed", "focus"]:
+		toggle.add_theme_stylebox_override(state, StyleBoxEmpty.new())
+	toggle.toggled.connect(on_toggle)
+	row.add_child(toggle)
+	return row
 
 
 func toast(text: String) -> void:
 	_toast.text = text
 	_toast.reset_size()
-	_toast.position = Vector2((size.x - _toast.size.x) * 0.5, size.y - 190.0)
+	_toast.position = Vector2((size.x - _toast.size.x) * 0.5, size.y - 210.0)
+	_toast.pivot_offset = _toast.size * 0.5
+	_toast.scale = Vector2(0.85, 0.85)
 	var tween := create_tween()
+	tween.set_parallel()
 	tween.tween_property(_toast, "modulate:a", 1.0, 0.15)
-	tween.tween_interval(1.8)
-	tween.tween_property(_toast, "modulate:a", 0.0, 0.3)
+	tween.tween_property(_toast, "scale", Vector2.ONE, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tween.chain().tween_interval(1.8)
+	tween.chain().tween_property(_toast, "modulate:a", 0.0, 0.3)
 
 static func _thousands(value: int) -> String:
 	return MenuTheme.thousands(value)

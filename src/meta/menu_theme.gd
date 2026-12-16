@@ -1,18 +1,22 @@
 class_name MenuTheme
 extends RefCounted
-## Dark fantasy slate palette with metallic gold accents for the portrait
-## menus. Sizes are in the menu's 720-wide logical space.
+## Deep navy and violet fantasy palette with metallic gold accents for the
+## portrait menus, plus the ornate panel and button styles (OrnateStyle).
+## Sizes are in the menu's 720-wide logical space.
 
-const BG_TOP := Color(0.09, 0.105, 0.135)
-const BG_BOTTOM := Color(0.045, 0.05, 0.07)
-const PANEL := Color(0.13, 0.15, 0.19)
-const PANEL_LIGHT := Color(0.18, 0.205, 0.255)
-const PANEL_DARK := Color(0.075, 0.085, 0.11)
+const BG_TOP := Color(0.07, 0.07, 0.19)
+const BG_BOTTOM := Color(0.025, 0.02, 0.07)
+const PANEL := Color(0.11, 0.1, 0.25)
+const PANEL_LIGHT := Color(0.18, 0.16, 0.36)
+const PANEL_DARK := Color(0.055, 0.05, 0.14)
+## Deep violet accent used for page backdrops and selected states.
+const VIOLET := Color(0.36, 0.2, 0.62)
+const ROYAL := Color(0.16, 0.3, 0.72)
 const GOLD := Color(0.86, 0.68, 0.31)
 const GOLD_LIGHT := Color(0.98, 0.86, 0.52)
 const GOLD_DARK := Color(0.45, 0.33, 0.14)
 const TEXT := Color(0.93, 0.92, 0.88)
-const TEXT_DIM := Color(0.62, 0.66, 0.73)
+const TEXT_DIM := Color(0.64, 0.66, 0.84)
 const GEM := Color(0.45, 0.85, 0.95)
 const TROPHY := Color(1.0, 0.78, 0.3)
 const GOOD := Color(0.45, 0.85, 0.5)
@@ -52,17 +56,17 @@ static func create() -> Theme:
 	theme.set_color("font_outline_color", "Label", Color(0, 0, 0, 0.6))
 	theme.set_constant("separation", "VBoxContainer", 10)
 	theme.set_constant("separation", "HBoxContainer", 10)
-	theme.set_stylebox("normal", "Button", button_style(PANEL_LIGHT, GOLD))
-	theme.set_stylebox("hover", "Button", button_style(PANEL_LIGHT.lightened(0.08), GOLD_LIGHT))
-	theme.set_stylebox("pressed", "Button", button_style(PANEL_DARK, GOLD_LIGHT))
-	theme.set_stylebox("disabled", "Button", button_style(PANEL_DARK, DISABLED))
+	theme.set_stylebox("normal", "Button", button_ornate(PANEL_LIGHT))
+	theme.set_stylebox("hover", "Button", button_ornate(PANEL_LIGHT.lightened(0.1)))
+	theme.set_stylebox("pressed", "Button", button_ornate(PANEL_LIGHT, true))
+	theme.set_stylebox("disabled", "Button", button_ornate(Color(0.2, 0.2, 0.27), false, DISABLED))
 	theme.set_stylebox("focus", "Button", StyleBoxEmpty.new())
 	theme.set_color("font_color", "Button", GOLD_LIGHT)
 	theme.set_color("font_hover_color", "Button", Color.WHITE)
 	theme.set_color("font_pressed_color", "Button", GOLD_LIGHT)
 	theme.set_color("font_disabled_color", "Button", TEXT_DIM)
 	theme.set_font_size("font_size", "Button", FONT_BODY)
-	theme.set_stylebox("panel", "PanelContainer", panel_style())
+	theme.set_stylebox("panel", "PanelContainer", ornate())
 	theme.set_stylebox("background", "ProgressBar", bar_style(PANEL_DARK))
 	theme.set_stylebox("fill", "ProgressBar", bar_style(GOLD))
 	theme.set_stylebox("slider", "HSlider", bar_style(PANEL_DARK, 6))
@@ -71,28 +75,22 @@ static func create() -> Theme:
 	return theme
 
 
-static func panel_style(background: Color = PANEL, border: Color = GOLD_DARK, width: int = 2, radius: int = 14) -> StyleBoxFlat:
-	var style := StyleBoxFlat.new()
-	style.bg_color = background
-	style.border_color = border
-	style.set_border_width_all(width)
-	style.set_corner_radius_all(radius)
+## A panel in `background` with a gold-ish border (now an OrnateStyle: a
+## gradient body and a bevelled border).
+static func panel_style(background: Color = PANEL, border: Color = GOLD_DARK, width: int = 2, radius: int = 14) -> OrnateStyle:
+	var style := OrnateStyle.make(background.lightened(0.07), background.darkened(0.4), border, float(width), float(radius))
 	style.content_margin_left = 16
 	style.content_margin_right = 16
 	style.content_margin_top = 12
 	style.content_margin_bottom = 12
-	style.shadow_color = Color(0, 0, 0, 0.35)
-	style.shadow_size = 6
-	style.shadow_offset = Vector2(0, 3)
+	style.shine = 0.1
+	if width <= 0:
+		style.rim_color = Color(0, 0, 0, 0)
 	return style
 
 
-static func button_style(background: Color, border: Color) -> StyleBoxFlat:
-	var style := panel_style(background, border, 2, 10)
-	style.content_margin_top = 10
-	style.content_margin_bottom = 10
-	style.shadow_size = 3
-	return style
+static func button_style(background: Color, border: Color) -> OrnateStyle:
+	return button_ornate(background, false, border)
 
 
 static func bar_style(color: Color, height: int = 0) -> StyleBoxFlat:
@@ -141,16 +139,9 @@ static func chip(text: String, color: Color) -> PanelContainer:
 	return panel
 
 
-## A gold section heading with a thin rule.
+## A gold section heading (the ornate ribbon).
 static func heading(text: String) -> Control:
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 4)
-	box.add_child(label(text.to_upper(), FONT_SMALL + 2, GOLD_LIGHT))
-	var rule := ColorRect.new()
-	rule.color = Color(GOLD, 0.45)
-	rule.custom_minimum_size.y = 2
-	box.add_child(rule)
-	return box
+	return ribbon(text)
 
 
 static func bar(value: float, max_value: float, color: Color = GOLD) -> ProgressBar:
@@ -171,3 +162,100 @@ static func thousands(value: int) -> String:
 		out = "," + text.right(3) + out
 		text = text.left(text.length() - 3)
 	return ("-" if value < 0 else "") + text + out
+
+
+# --- Ornate styles ---------------------------------------------------------------
+
+## A gradient panel with a bevelled gold border (OrnateStyle).
+static func ornate(top: Color = PANEL_LIGHT, bottom: Color = PANEL_DARK, border: Color = GOLD_DARK, width: float = 2.0, corner: float = 16.0) -> OrnateStyle:
+	return OrnateStyle.make(top, bottom, border, width, corner)
+
+
+## A raised button face in `color`: lighter at the top, darker at the bottom,
+## gold rim. `down` is the pressed look (flatter, no shine).
+static func button_ornate(color: Color, down: bool = false, border: Color = GOLD) -> OrnateStyle:
+	var style := OrnateStyle.make(color.lightened(0.12 if not down else 0.0), color.darkened(0.45 if not down else 0.25), border, 2.0, 12.0)
+	style.with_margins(14, 10)
+	style.shine = 0.0 if down else 0.22
+	style.shadow_size = 2.0 if down else 5.0
+	style.shadow_offset = Vector2(0, 1 if down else 4)
+	return style
+
+
+## Gives a button the full set of ornate faces in `color`.
+static func style_button(button: Button, color: Color, font_color: Color = Color.WHITE, border: Color = GOLD) -> Button:
+	button.add_theme_stylebox_override("normal", button_ornate(color, false, border))
+	button.add_theme_stylebox_override("hover", button_ornate(color.lightened(0.12), false, border.lightened(0.2)))
+	button.add_theme_stylebox_override("pressed", button_ornate(color, true, border))
+	button.add_theme_stylebox_override("disabled", button_ornate(Color(0.22, 0.22, 0.3), false, DISABLED))
+	button.add_theme_color_override("font_color", font_color)
+	button.add_theme_color_override("font_hover_color", font_color.lightened(0.2))
+	button.add_theme_color_override("font_pressed_color", font_color)
+	button.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.55))
+	button.add_theme_constant_override("outline_size", 4 if font_color.get_luminance() > 0.5 else 0)
+	juice(button)
+	return button
+
+
+## Squash on press and spring back on release (skipped with no tree yet).
+static func juice(control: Control) -> void:
+	if control.has_meta("juiced"):
+		return
+	control.set_meta("juiced", true)
+	var squash := func(target: float) -> void:
+		if not control.is_inside_tree():
+			return
+		control.pivot_offset = control.size * 0.5
+		var tween := control.create_tween().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		tween.tween_property(control, "scale", Vector2(target, target), 0.08 if target < 1.0 else 0.22)
+	if control is BaseButton:
+		(control as BaseButton).button_down.connect(squash.bind(0.94))
+		(control as BaseButton).button_up.connect(squash.bind(1.0))
+
+
+## A gold banner title with a dark outline.
+static func title(text: String, size: int = FONT_TITLE, color: Color = GOLD_LIGHT) -> Label:
+	var node := label(text, size, color)
+	node.add_theme_constant_override("outline_size", 6)
+	node.add_theme_color_override("font_outline_color", Color(0.08, 0.04, 0.12))
+	return node
+
+
+## A section ribbon: a gold label between two fading rules.
+static func ribbon(text: String) -> Control:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	var left := TextureRect.new()
+	var right := TextureRect.new()
+	for rule: TextureRect in [left, right]:
+		var gradient := Gradient.new()
+		gradient.set_color(0, Color(GOLD, 0.0) if rule == left else Color(GOLD, 0.8))
+		gradient.set_color(1, Color(GOLD, 0.8) if rule == left else Color(GOLD, 0.0))
+		var texture := GradientTexture2D.new()
+		texture.gradient = gradient
+		texture.width = 64
+		texture.height = 2
+		rule.texture = texture
+		rule.stretch_mode = TextureRect.STRETCH_SCALE
+		rule.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		rule.custom_minimum_size = Vector2(20, 2)
+		rule.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		rule.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(left)
+	row.add_child(title(text.to_upper(), FONT_SMALL + 3))
+	row.add_child(right)
+	return row
+
+
+## Centres a fixed-size child (an icon) in its parent, whatever the parent's
+## size becomes.
+static func center(child: Control) -> void:
+	var half := child.custom_minimum_size * 0.5
+	child.anchor_left = 0.5
+	child.anchor_right = 0.5
+	child.anchor_top = 0.5
+	child.anchor_bottom = 0.5
+	child.offset_left = -half.x
+	child.offset_right = half.x
+	child.offset_top = -half.y
+	child.offset_bottom = half.y

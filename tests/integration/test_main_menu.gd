@@ -33,32 +33,70 @@ func test_top_bar_shows_currencies() -> void:
 	assert_eq((menu.find_child("Gems", true, false) as Label).text, "125")
 
 
+func _tab(tab_name: String) -> Control:
+	return menu._pages[menu.tab_index(tab_name)]
+
+
 func test_five_tabs_switch_pages() -> void:
+	assert_eq(MainMenu.TABS, ["Home", "Units", "Battle", "Clan", "Shop"] as Array[String])
+	assert_eq(menu.current_tab, menu.tab_index("Home"), "the lobby opens first")
 	for i in MainMenu.TABS.size():
 		menu.show_tab(i, false)
 		await wait_frames(1)
 		assert_true(_page(i).visible, MainMenu.TABS[i])
+		assert_true(menu._nav_buttons[i].button_pressed, "selected tab is lit")
 		for j in MainMenu.TABS.size():
 			if j != i:
 				assert_false(_page(j).visible)
-	menu.show_tab(0, false)
-	assert_not_null(_page(0).find_child("ArenaBanner", true, false))
-	assert_not_null(_page(0).find_child("TrophyBar", true, false))
-	assert_not_null(_page(0).find_child("TrophyTally", true, false))
-	assert_not_null(_page(0).find_child("BattleButton", true, false))
-	assert_null(_page(0).get_node("Scroll").find_child("BattleButton", true, false), "battle button stays put while the road scrolls")
-	assert_eq(_page(0).find_child("DeckStrip", true, false).get_child_count(), 5)
+				assert_false(menu._nav_buttons[j].button_pressed)
+	# Tapping a nav button switches page.
+	menu._nav_buttons[menu.tab_index("Shop")].pressed.emit()
+	assert_eq(menu.current_tab, menu.tab_index("Shop"))
+
+
+func test_home_lobby_has_badge_featured_unit_rewards_and_play() -> void:
+	menu.show_tab(menu.tab_index("Home"), false)
+	await wait_frames(1)
+	var home := _tab("Home")
+	assert_not_null(home.find_child("StageBanner", true, false))
+	assert_not_null(home.find_child("TrophyBar", true, false))
+	assert_not_null(home.find_child("RewardsPreview", true, false))
+	assert_not_null(home.find_child("PlayButton", true, false))
+	assert_eq(home.find_child("DeckStrip", true, false).get_child_count(), 5)
+	var featured := home.find_child("FeaturedUnit", true, false) as FeaturedUnit
+	assert_eq(featured.card_id(), menu.profile.deck[0])
+	featured.step(1)
+	assert_eq(featured.card_id(), menu.profile.deck[1])
+	featured.step(-2)
+	assert_eq(featured.card_id(), menu.profile.deck[4], "wraps around")
+	assert_eq((menu.find_child("PlayerName", true, false) as Label).text, "Warden")
+	# Shortcuts go to real pages.
+	(home.find_child("ChestsButton", true, false) as Button).pressed.emit()
+	assert_eq(menu.current_tab, menu.tab_index("Shop"))
+
+
+func test_battle_page_mode_card_event_and_road() -> void:
+	menu.show_tab(menu.tab_index("Battle"), false)
+	await wait_frames(1)
+	var battle := _tab("Battle")
+	assert_not_null(battle.find_child("ArenaBanner", true, false))
+	assert_not_null(battle.find_child("TrophyTally", true, false))
+	assert_not_null(battle.find_child("Matchmaking", true, false))
+	assert_not_null(battle.find_child("BattleButton", true, false))
+	assert_null(battle.get_node("Scroll").find_child("BattleButton", true, false), "battle button stays put while the road scrolls")
+	assert_not_null(battle.find_child("FactionClash", true, false))
+	assert_not_null(battle.find_child("TrophyRoad", true, false))
 
 
 func test_deck_filters_and_sticky_deck_bar() -> void:
-	menu.show_tab(1, false)
+	menu.show_tab(menu.tab_index("Units"), false)
 	await wait_frames(1)
 	var grid := _page(1).find_child("CollectionGrid", true, false)
 	assert_eq(grid.get_child_count(), 20)
 	assert_null(_page(1).get_node("Scroll").find_child("ActiveDeck", true, false), "deck bar sits outside the scroll")
 	assert_not_null(_page(1).find_child("ActiveDeck", true, false))
 	menu.deck_filter = "Abyssal Choir"
-	menu.show_tab(1, false)
+	menu.show_tab(menu.tab_index("Units"), false)
 	await wait_frames(1)
 	grid = _page(1).find_child("CollectionGrid", true, false)
 	assert_eq(grid.get_child_count(), 5)
@@ -67,7 +105,7 @@ func test_deck_filters_and_sticky_deck_bar() -> void:
 
 
 func test_inspector_rank_slider_and_use_in_deck_swap() -> void:
-	menu.show_tab(1, false)
+	menu.show_tab(menu.tab_index("Units"), false)
 	var inspector := menu.inspect("ig_bellows_brute")
 	await wait_frames(2)
 	var damage := inspector.find_child("Stat_Damage", true, false) as Label
@@ -94,37 +132,33 @@ func test_locked_card_cannot_join_the_deck() -> void:
 
 func test_quest_claim_button_pays_out() -> void:
 	menu.quests.record("crater_detonated", 10)
-	var quests_tab := menu.tab_index("Quests")
-	menu.show_tab(quests_tab, false)
+	var dialog := menu.show_quests()
 	await wait_frames(1)
-	var row := _page(quests_tab).find_child("Quest_d_craters", true, false)
+	var row := dialog.find_child("Quest_d_craters", true, false)
 	var claim := row.find_child("Claim", true, false) as Button
 	assert_false(claim.disabled)
 	var gold := menu.profile.gold
 	claim.pressed.emit()
 	assert_eq(menu.profile.gold, gold + 150)
 	await wait_frames(1)
-	claim = _page(quests_tab).find_child("Quest_d_craters", true, false).find_child("Claim", true, false) as Button
+	claim = dialog.find_child("Quest_d_craters", true, false).find_child("Claim", true, false) as Button
 	assert_true(claim.disabled)
 	assert_eq(claim.text, "Claimed")
 
 
-func test_shop_and_events_tabs_build() -> void:
-	menu.show_tab(2, false)
+func test_shop_tab_builds() -> void:
+	menu.show_tab(menu.tab_index("Shop"), false)
 	await wait_frames(1)
-	assert_eq(_page(2).find_child("Deals", true, false).get_child_count(), 4)
-	assert_eq(_page(2).find_child("Chests", true, false).get_child_count(), 6)
-	assert_eq(_page(2).find_child("ChestSlots", true, false).get_child_count(), PlayerProfile.CHEST_SLOTS)
-	menu.show_tab(menu.tab_index("Events"), false)
-	await wait_frames(1)
-	assert_not_null(_page(menu.tab_index("Events")).find_child("FactionClash", true, false))
+	assert_eq(_tab("Shop").find_child("Deals", true, false).get_child_count(), 4)
+	assert_eq(_tab("Shop").find_child("Chests", true, false).get_child_count(), 6)
+	assert_eq(_tab("Shop").find_child("ChestSlots", true, false).get_child_count(), PlayerProfile.CHEST_SLOTS)
 
 
 func test_trophy_road_claim_button() -> void:
 	menu.profile.trophies = 60
-	menu.show_tab(0, false)
+	menu.show_tab(menu.tab_index("Battle"), false)
 	await wait_frames(2)
-	var road := _page(0).find_child("TrophyRoad", true, false) as TrophyRoadView
+	var road := _tab("Battle").find_child("TrophyRoad", true, false) as TrophyRoadView
 	assert_not_null(road)
 	assert_not_null(road.find_child("Stage_" + str(TrophyRoad.stages()[0]["id"]), true, false))
 	var claim := road.find_child("Milestone_road_25", true, false).find_child("Claim", true, false) as Button
@@ -134,13 +168,13 @@ func test_trophy_road_claim_button() -> void:
 	claim.pressed.emit()
 	assert_eq(menu.profile.gold, gold + 100)
 	await wait_frames(1)
-	road = _page(0).find_child("TrophyRoad", true, false) as TrophyRoadView
+	road = _tab("Battle").find_child("TrophyRoad", true, false) as TrophyRoadView
 	assert_null(road.find_child("Milestone_road_25", true, false).find_child("Claim", true, false), "claimed")
 
 
 func test_deck_header_badges_and_level_tiles() -> void:
 	menu.profile.add_card("vw_sporeling", 2)
-	menu.show_tab(1, false)
+	menu.show_tab(menu.tab_index("Units"), false)
 	await wait_frames(1)
 	assert_not_null(_page(1).find_child("AvgLevel", true, false))
 	var balance := _page(1).find_child("FactionBalance", true, false)
@@ -176,17 +210,18 @@ func test_chest_slot_unlock_and_open() -> void:
 	var now := [5000.0]
 	menu.clock = func() -> float: return now[0]
 	menu.profile.grant_chest(ChestSystem.BRONZE)
-	menu.show_tab(2, false)
+	var shop_tab := menu.tab_index("Shop")
+	menu.show_tab(shop_tab, false)
 	await wait_frames(1)
-	var slot := _page(2).find_child("Slot0", true, false)
+	var slot := _page(shop_tab).find_child("Slot0", true, false)
 	var action := slot.find_child("Action", true, false) as Button
 	assert_eq(action.text, "Unlock")
 	action.pressed.emit()
 	await wait_frames(1)
 	now[0] += 1000.0
-	menu.show_tab(2, false)
+	menu.show_tab(shop_tab, false)
 	await wait_frames(1)
-	action = _page(2).find_child("Slot0", true, false).find_child("Action", true, false) as Button
+	action = _page(shop_tab).find_child("Slot0", true, false).find_child("Action", true, false) as Button
 	assert_eq(action.text, "Open")
 	action.pressed.emit()
 	await wait_frames(1)
@@ -207,3 +242,32 @@ func test_leaderboard_tab_scopes() -> void:
 	assert_eq(menu.board_scope, "Sunforged")
 	var list := _page(clan).find_child("Leaderboard", true, false)
 	assert_true(list.get_child_count() > 0)
+
+
+
+func test_settings_dialog_changes_are_saved_to_the_profile() -> void:
+	var dialog := menu.open_settings()
+	await wait_frames(1)
+	assert_true(menu.open_settings() == dialog, "one settings dialog at a time")
+	var battery := dialog.find_child("BatteryToggle", true, false).find_child("Toggle", true, false) as CheckButton
+	battery.button_pressed = true
+	assert_true(menu.profile.battery_saver)
+	var volume := dialog.find_child("Volume", true, false) as HSlider
+	volume.value = 0.3
+	assert_almost_eq(menu.profile.sfx_volume, 0.3, 0.001)
+	assert_almost_eq(db_to_linear(AudioServer.get_bus_volume_db(0)), 0.3, 0.01)
+	menu.set_player_name("  Skyguard  ")
+	assert_eq(menu.profile.player_name, "Skyguard")
+	assert_eq((menu.find_child("PlayerName", true, false) as Label).text, "Skyguard")
+	menu.set_player_name("   ")
+	assert_eq(menu.profile.player_name, "Skyguard", "blank names are ignored")
+	assert_not_null(dialog.find_child("ReportProblem", true, false))
+	menu.profile.sfx_volume = 0.8
+	menu.apply_audio()
+
+
+func test_upgrading_a_unit_gives_account_xp() -> void:
+	menu.profile.add_card("vw_sporeling", 2)
+	var xp := menu.profile.xp
+	assert_true(CardProgression.upgrade(registry, menu.profile, "vw_sporeling"))
+	assert_eq(menu.profile.xp, xp + CardProgression.XP_PER_LEVEL * 2)

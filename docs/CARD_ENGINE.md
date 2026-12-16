@@ -27,7 +27,7 @@ Run the console check with `godot --headless --path . -s res://tools/card_stats_
 
 ## Rules
 
-- **Stats.** Damage is `base × (1 + 0.15 × (power − 1)) × (1 + 0.10 × (level − 1)) × damage_per_rank^(rank − 1)`. Attack speed is `base × (1 + 0.05 × (level − 1)) × speed_per_rank^(rank − 1)`. Level is the card's collection level from the Deck tab; it is fixed for the match.
+- **Stats.** Damage is `base × (1 + 0.15 × (power − 1)) × (1 + 0.10 × (level − 1)) × damage_per_rank^(rank − 1)`. Attack speed is `base × (1 + 0.05 × (level − 1)) × speed_per_rank^(rank − 1)`. Level is the card's collection level from the Units tab; it is fixed for the match.
   - Rank runs from 1 to 7 and power from 1 to 5. Power level 1 adds nothing, and level 5 adds +60%.
   - Abilities scale their flat numbers (crater damage, poison per second and so on) by the same multiplier.
 - **Summon.** A summon costs 10 Mana, and each one after that costs 10 more. It places a random rank 1 card from the 5-card deck on a random empty tile.
@@ -78,13 +78,19 @@ The JSON and the project rules leave the following open, so each is a placeholde
 
 ## Out-of-game menus
 
-Six tabs: Battle (Trophy Road), Deck, Shop, Clan, Quests, Events. The menu shows the display title "Aetheria: Clash of Factions"; the project keeps the Riftwarden name.
+Five tabs in an illustrated bottom bar (`MenuNavBar`): Home, Units, Battle, Clan, Shop. Quests and Settings open as dialogs (`MenuModal`). The menu shows the display title "Aetheria: Clash of Factions"; the project keeps the Riftwarden name.
 
-- **Trophy Road (Battle tab).** A scrolling path up the left side with a card per node, lowest trophies at the bottom; it opens scrolled to the player's marker. Reward milestones (gold, gems, cards, chests) come from `data/progression/trophy_road.json` and are claimed once each. Stage nodes are drawn from `PlayerProfile.ARENAS`, which the world-stages work owns, so the stage names and thresholds follow that list. The header shows the trophy tally and the stage; the footer holds the 5-card deck preview and the BATTLE button.
+The look is a deep navy and violet night sky (`LobbyBackdrop`, `src/vfx/lobby_sky.gdshader`) with gold-bordered gradient panels and buttons (`OrnateStyle`, `MenuTheme.ornate` / `style_button`). Buttons squash when pressed, the selected tab glows and pops, pages slide in and their panels fade in one by one, currency icons glint and the PLAY button pulses (`GlowButton`). Reduce motion turns all of that off.
+
+- **Home (the lobby).** Player badge (avatar = first deck card, name, level, XP bar), currencies and settings in the top bar. The arena's floating island (`assets/ui/menu/lobby_island.png`, rendered by `tools/render_lobby_backdrop.gd`) floats in the sky with the featured deck unit on a rune circle in front of it (`FeaturedUnit`; arrows step through the deck, a tap opens the inspector). Around it: stage progress, shortcuts (Quests, Trophy Road, Chests, Ranks) with count badges, the real victory rewards for the current stage, the deck and the PLAY button.
+- **Battle tab.** The Trophy Battle mode card (stage, description, waves and bosses, win and loss trophies, gold, BATTLE button), the Weekend Faction Clash card (a preview, not playable yet) and the Trophy Road. The road is a scrolling path with a card per node, lowest trophies at the bottom; it opens scrolled to the player's marker. Reward milestones (gold, gems, cards, chests) come from `data/progression/trophy_road.json` and are claimed once each. Stage nodes are drawn from `PlayerProfile.ARENAS`, which the world-stages work owns.
+- **Account level.** *Custom addition:* account XP from battles (win +40, loss +12) and card upgrades (5 × the new level). Level N needs 100 + 50 × (N − 1) XP. Levels are shown on the badge only; they give no rewards.
+- **Settings.** Sound effects on/off and volume, Battery saver (75 % battle resolution, no MSAA; `CardArena.apply_graphics`), Reduce motion, player name, account stats, Report a problem (opens the GitHub issues page) and Quit (desktop only). There is no music yet, so there is no music setting.
 - **Card levels.** Cards start at level 1 when unlocked (0 = locked). Extra copies are spare copies. Upgrading spends copies + gold. Each level above 1 adds +10% damage and +5% attack speed. Max level 10. *Custom addition:* the copy and gold tables in `CardProgression`.
 - **Deck header.** Average card level (Luke chose this over an average Mana cost, since every summon costs the same) and a faction balance badge (Pure / focus / Balanced / Mixed, display only).
 - **Inspector.** The portrait is the unit's in-game 3D model (`UnitPortrait` renders `CardUnitView` in its own viewport), so it follows the unit art. It shows lore (`data/cards/card_lore.json`, *custom addition*, original text), role tags, level and copies, the upgrade cost and button, and stats for ranks 1–7 at the card's level.
 - **Shop.** Four daily deals rotate at midnight: three card bundles from three factions (gold) and one gold deal (gems). Chests: Bronze, Gold and one per faction. Bought chests open at once. Chests earned from battle wins (Bronze) and the Trophy Road go into 4 slots and unlock on a timer, one at a time; gems skip the rest (1 per 10 min). *Custom addition:* timers, contents, odds and prices.
+- **Units tab.** Faction filter buttons with emblems, a collected count, then the unit cards (unlocked first, by rarity). Tiles show rarity frame and gem, level, copies bar and lock state; a tapped tile pops before the inspector opens.
 - **Clan tab.** Global and per-faction leaderboards by trophies, plus faction standings. *Mock data:* there's no backend, so the other 80 players are generated from a fixed seed; the player's own trophies are real. The player's faction is the one with most cards in the deck. Joining clans needs online play and is not built.
 - **Save migration.** Old saves stored total copies per card; on load the first copy becomes level 1 and the rest become spare copies.
 
@@ -92,8 +98,8 @@ Screenshots are in `docs/screenshots/menus/`.
 
 ## Menu notes
 
-- **Layout.** The menu runs in a 720×1280 logical space, which fits a 9:16 portrait screen. On wide screens it shows as a centred column. On phones it asks for portrait while open and landscape for battles.
-- **Unfinished modes.** PvP Duel and Co-Op Mode are disabled and say "Coming soon". The Battle button opens the 5×3 card arena with the active deck.
+- **Layout.** The menu runs in a 720×1280 logical space, which fits a 9:16 portrait screen. On wide screens it shows as a centred column over the full-width sky. Top and bottom bars leave room for the phone's safe areas. On phones it asks for portrait while open and landscape for battles.
+- **Unfinished modes.** Only Trophy Battle is playable. The Faction Clash card is marked as a preview, with no button. The PLAY and BATTLE buttons open the 5×3 card arena with the active deck.
 - **Shop.** Everything is paid with in-game gold and gems. There are no real-money purchases.
 - **Quests.** Quest progress is counted from card arena events (`QuestBoard.watch`).
 - **Icons.** The web build's default font has no symbol glyphs, so currency, tab and settings icons are drawn by `MenuIcon`.
