@@ -17,7 +17,7 @@ This is Luke's enemy spec for Stage 1, Shattered Crossing (16 Dec 2026), built i
 | Spit, pool, pulse, slam, miss effects | `card_arena_2d.gd` (`_on_enemy_attacked`, `_on_enemy_pulsed`, `_on_attack_dodged`), `arena_fx_2d.gd` |
 | Sheet slicer | `tools/slice_enemy_sheet.py` (source in `assets/enemies/source/`) |
 | Balance bot | `tools/sim_stage_waves.gd` (`-- --old-roster` compares with the previous Stage 1 pool) |
-| Tests | `tests/unit/test_enemy_spec.gd`, `tests/integration/test_card_arena_2d.gd` |
+| Tests | `tests/unit/test_enemy_spec.gd`, `tests/integration/test_enemy_arena_2d.gd` |
 | Screenshot | `tests/visual/capture_enemies_2d.gd` |
 
 ## Enemies
