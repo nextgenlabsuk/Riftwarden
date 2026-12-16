@@ -152,7 +152,7 @@ func _stage_card(node: Dictionary, number: int) -> Control:
 	panel.name = "Stage_" + str(node["id"])
 	var style := MenuTheme.panel_style(MenuTheme.PANEL_LIGHT if reached else MenuTheme.PANEL_DARK,
 		MenuTheme.GOLD if reached else MenuTheme.GOLD_DARK, 3, 16)
-	style.bg_color = style.bg_color.lerp(Color(0.32, 0.24, 0.1), 0.35 if reached else 0.0)
+	style.top_color = style.top_color.lerp(Color(0.36, 0.26, 0.12), 0.35 if reached else 0.0)
 	panel.add_theme_stylebox_override("panel", style)
 	var box := VBoxContainer.new()
 	box.alignment = BoxContainer.ALIGNMENT_CENTER

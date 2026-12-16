@@ -45,6 +45,39 @@ func test_profile_round_trips_through_json() -> void:
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 
 
+func test_account_settings_and_xp_round_trip() -> void:
+	profile.player_name = "Skyguard"
+	profile.xp = 175
+	profile.sfx_volume = 0.4
+	profile.battery_saver = true
+	var path := "user://test_profile_account.json"
+	assert_true(profile.save(path))
+	var loaded := PlayerProfile.load_or_create(registry, path)
+	assert_eq(loaded.player_name, "Skyguard")
+	assert_eq(loaded.xp, 175)
+	assert_almost_eq(loaded.sfx_volume, 0.4, 0.001)
+	assert_true(loaded.battery_saver)
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	# Old saves without these keys get the defaults.
+	var old := PlayerProfile.from_dict({"trophies": 5}, registry)
+	assert_eq(old.player_name, "Warden")
+	assert_eq(old.xp, 0)
+	assert_false(old.battery_saver)
+
+
+func test_player_level_from_xp() -> void:
+	assert_eq(profile.player_level(), {"level": 1, "into": 0, "needed": 100})
+	profile.xp = 99
+	assert_eq(int(profile.player_level()["level"]), 1)
+	profile.xp = 100
+	assert_eq(profile.player_level(), {"level": 2, "into": 0, "needed": 150})
+	profile.xp = 260
+	assert_eq(profile.player_level(), {"level": 3, "into": 10, "needed": 200})
+	profile.xp = 0
+	assert_false(profile.add_xp(PlayerProfile.XP_WIN))
+	assert_true(profile.add_xp(60), "40 + 60 reaches level 2")
+
+
 func test_arena_progress() -> void:
 	assert_eq(profile.arena_name(), "Shattered Crossing")
 	profile.trophies = 100

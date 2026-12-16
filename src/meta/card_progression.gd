@@ -17,6 +17,8 @@ const CARDS_NEEDED: Dictionary = {
 }
 ## Gold for the same step on a Common card; other rarities multiply it.
 const GOLD_NEEDED: Array[int] = [50, 100, 200, 400, 700, 1100, 1600, 2500, 4000]
+## [Custom addition] Account XP for reaching level N is N times this.
+const XP_PER_LEVEL := 5
 const RARITY_GOLD_FACTOR: Dictionary = {"Common": 1.0, "Rare": 1.5, "Epic": 2.5, "Legendary": 4.0}
 
 
@@ -65,6 +67,7 @@ static func upgrade(registry: CardRegistry, profile: PlayerProfile, card_id: Str
 	var rarity := str(registry.get_card(card_id).get("rarity", "Common"))
 	profile.cards[card_id] = profile.copies(card_id) - cards_needed(rarity, level)
 	profile.levels[card_id] = level + 1
+	profile.xp += XP_PER_LEVEL * (level + 1)  # [Custom addition] account XP
 	profile.spend_gold(gold_needed(rarity, level))  # emits changed
 	return true
 

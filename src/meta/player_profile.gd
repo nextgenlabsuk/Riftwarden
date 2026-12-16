@@ -42,6 +42,14 @@ var deals_bought: PackedStringArray = []
 var deals_day: String = ""
 var sound_on: bool = true
 var reduce_motion: bool = false
+## [Custom addition] Player name, account XP and the settings added with the
+## menu redesign. XP comes from battles and card upgrades (see add_xp).
+var player_name: String = "Warden"
+var xp: int = 0
+## Sound effect volume, 0..1 (the master bus).
+var sfx_volume: float = 0.8
+## Battery saver: lower 3D resolution and no anti-aliasing in battle.
+var battery_saver: bool = false
 
 
 const CHEST_SLOTS := 4
@@ -125,6 +133,46 @@ func add_currency(gold_amount: int, gem_amount: int) -> void:
 	changed.emit()
 
 
+## [Custom addition] Account level from total XP. Level N needs
+## XP_BASE + XP_STEP * (N - 1) XP to reach N + 1. Levels are shown on the
+## player badge; they give no rewards or stat bonuses.
+const XP_BASE := 100
+const XP_STEP := 50
+const XP_WIN := 40
+const XP_LOSS := 12
+
+
+static func xp_to_next(level_value: int) -> int:
+	return XP_BASE + XP_STEP * (level_value - 1)
+
+
+## {"level", "into" (XP into this level), "needed" (XP for the next level)}.
+func player_level() -> Dictionary:
+	var value := 1
+	var left := xp
+	while left >= xp_to_next(value):
+		left -= xp_to_next(value)
+		value += 1
+	return {"level": value, "into": left, "needed": xp_to_next(value)}
+
+
+## Adds account XP; returns true when the player levelled up.
+func add_xp(amount: int) -> bool:
+	var before := int(player_level()["level"])
+	xp += maxi(amount, 0)
+	changed.emit()
+	return int(player_level()["level"]) > before
+
+
+## How many cards the player has unlocked.
+func owned_count() -> int:
+	var count := 0
+	for card_id: Variant in levels.keys():
+		if int(levels[card_id]) > 0:
+			count += 1
+	return count
+
+
 ## Puts card_id into deck slot `slot`. If the card is already in the deck the
 ## two slots swap. Locked cards can't be used.
 func set_deck_slot(slot: int, card_id: String) -> bool:
@@ -202,6 +250,7 @@ func to_dict() -> Dictionary:
 		"quest_day": quest_day, "quest_week": quest_week,
 		"deals_bought": Array(deals_bought), "deals_day": deals_day,
 		"sound_on": sound_on, "reduce_motion": reduce_motion,
+		"player_name": player_name, "xp": xp, "sfx_volume": sfx_volume, "battery_saver": battery_saver,
 	}
 
 
@@ -246,6 +295,12 @@ static func from_dict(data: Dictionary, registry: CardRegistry) -> PlayerProfile
 	profile.deals_day = str(data.get("deals_day", ""))
 	profile.sound_on = bool(data.get("sound_on", true))
 	profile.reduce_motion = bool(data.get("reduce_motion", false))
+	profile.player_name = str(data.get("player_name", profile.player_name)).strip_edges().left(16)
+	if profile.player_name.is_empty():
+		profile.player_name = "Warden"
+	profile.xp = maxi(int(data.get("xp", 0)), 0)
+	profile.sfx_volume = clampf(float(data.get("sfx_volume", 0.8)), 0.0, 1.0)
+	profile.battery_saver = bool(data.get("battery_saver", false))
 	return profile
 
 

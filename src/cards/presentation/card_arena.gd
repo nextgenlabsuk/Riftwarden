@@ -84,6 +84,7 @@ func _ready() -> void:
 		quests = QuestBoard.new(profile)
 		quests.refresh()
 		quests.watch(battle)
+	apply_graphics(get_viewport(), profile != null and profile.battery_saver)
 
 	vfx = CardVfx.new()
 	fx_layer.add_child(vfx)
@@ -492,6 +493,13 @@ func _on_hazard_detonated(hazard: Dictionary) -> void:
 	Sfx.play(&"splash")
 
 
+## Battery saver (Settings): 75 % 3D resolution and no MSAA. Otherwise the
+## project's defaults.
+static func apply_graphics(viewport: Viewport, battery_saver: bool) -> void:
+	viewport.scaling_3d_scale = 0.75 if battery_saver else 1.0
+	viewport.msaa_3d = Viewport.MSAA_DISABLED if battery_saver else Viewport.MSAA_2X
+
+
 func _end(victory: bool) -> void:
 	if _ended:
 		return
@@ -503,8 +511,11 @@ func _end(victory: bool) -> void:
 		if gold > 0:
 			profile.add_currency(gold, 0)
 		var unlocked := profile.add_trophies(trophy_change)
+		var levelled := profile.add_xp(PlayerProfile.XP_WIN if victory else PlayerProfile.XP_LOSS)
 		profile.changed.emit()
 		detail += "\nTrophies %+d%s" % [trophy_change, ("  ·  Gold +%d" % gold) if victory else ""]
+		if levelled:
+			detail += "\nPlayer level %d!" % int(profile.player_level()["level"])
 		for reached in unlocked:
 			detail += "\nNew stage unlocked: %s" % str(reached.get("name", ""))
 		var chest := profile.grant_chest(ChestSystem.BRONZE) if victory else ""

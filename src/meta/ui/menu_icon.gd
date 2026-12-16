@@ -4,7 +4,7 @@ extends Control
 ## Drawn with shapes instead of font symbols, which the web build's font
 ## doesn't include.
 
-const KINDS: Array[String] = ["trophy", "gold", "gem", "gear", "battle", "deck", "shop", "quests", "events", "clan", "chest", "card", "lock", "close", "bullet"]
+const KINDS: Array[String] = ["trophy", "gold", "gem", "gear", "battle", "deck", "shop", "quests", "events", "clan", "chest", "card", "lock", "close", "bullet", "home", "left", "right", "play", "sound", "eye", "person", "help", "exit"]
 
 var kind: String = "gold"
 var color: Color = Color.WHITE
@@ -87,6 +87,40 @@ func _draw() -> void:
 		"close":
 			draw_line(c + Vector2(-r * 0.6, -r * 0.6), c + Vector2(r * 0.6, r * 0.6), color, maxf(r * 0.2, 2.0))
 			draw_line(c + Vector2(r * 0.6, -r * 0.6), c + Vector2(-r * 0.6, r * 0.6), color, maxf(r * 0.2, 2.0))
+		"home":
+			# A keep with a pointed roof and a door.
+			_poly([c + Vector2(-r * 0.9, -r * 0.05), c + Vector2(0, -r * 0.9), c + Vector2(r * 0.9, -r * 0.05)])
+			draw_rect(Rect2(c + Vector2(-r * 0.65, -r * 0.1), Vector2(r * 1.3, r * 0.95)), color)
+			draw_rect(Rect2(c + Vector2(-r * 0.2, r * 0.3), Vector2(r * 0.4, r * 0.55)), MenuTheme.PANEL_DARK)
+		"left", "right":
+			var d := -1.0 if kind == "left" else 1.0
+			_poly([c + Vector2(r * 0.55 * d, 0), c + Vector2(-r * 0.4 * d, -r * 0.75), c + Vector2(-r * 0.4 * d, r * 0.75)])
+		"play":
+			_poly([c + Vector2(-r * 0.55, -r * 0.8), c + Vector2(r * 0.85, 0), c + Vector2(-r * 0.55, r * 0.8)])
+		"sound":
+			_poly([c + Vector2(-r * 0.85, -r * 0.3), c + Vector2(-r * 0.4, -r * 0.3), c + Vector2(r * 0.15, -r * 0.8),
+				c + Vector2(r * 0.15, r * 0.8), c + Vector2(-r * 0.4, r * 0.3), c + Vector2(-r * 0.85, r * 0.3)])
+			draw_arc(c + Vector2(r * 0.2, 0), r * 0.45, -0.9, 0.9, 10, color, maxf(r * 0.14, 1.5))
+			draw_arc(c + Vector2(r * 0.2, 0), r * 0.75, -0.9, 0.9, 12, color, maxf(r * 0.14, 1.5))
+		"eye":
+			var lens := PackedVector2Array()
+			for i in 24:
+				var a := TAU * i / 24.0
+				lens.append(c + Vector2(cos(a) * r * 0.9, sin(a) * r * 0.5))
+			draw_colored_polygon(lens, color)
+			draw_circle(c, r * 0.32, MenuTheme.PANEL_DARK)
+			draw_circle(c + Vector2(-r * 0.1, -r * 0.1), r * 0.1, color.lightened(0.5))
+		"person":
+			draw_circle(c + Vector2(0, -r * 0.4), r * 0.38, color)
+			_poly([c + Vector2(-r * 0.75, r * 0.9), c + Vector2(-r * 0.6, r * 0.2), c + Vector2(0, r * 0.02), c + Vector2(r * 0.6, r * 0.2), c + Vector2(r * 0.75, r * 0.9)])
+		"help":
+			draw_circle(c, r * 0.9, color)
+			draw_arc(c + Vector2(0, -r * 0.22), r * 0.3, PI * 1.05, PI * 2.4, 12, MenuTheme.PANEL_DARK, maxf(r * 0.16, 1.5))
+			draw_circle(c + Vector2(0, r * 0.5), r * 0.1, MenuTheme.PANEL_DARK)
+		"exit":
+			draw_rect(Rect2(c + Vector2(-r * 0.8, -r * 0.85), Vector2(r * 0.9, r * 1.7)), color, false, maxf(r * 0.14, 1.5))
+			draw_line(c + Vector2(-r * 0.2, 0), c + Vector2(r * 0.85, 0), color, maxf(r * 0.16, 1.5))
+			_poly([c + Vector2(r * 0.95, 0), c + Vector2(r * 0.55, -r * 0.35), c + Vector2(r * 0.55, r * 0.35)])
 		_:
 			_poly([c + Vector2(0, -r * 0.5), c + Vector2(r * 0.5, 0), c + Vector2(0, r * 0.5), c + Vector2(-r * 0.5, 0)])
 

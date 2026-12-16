@@ -2,7 +2,7 @@ extends SceneTree
 ## Renders the portrait menu and saves a PNG.
 ## Usage: godot --path . --resolution 1080x1920 -s res://tests/visual/capture_menu.gd --
 ##   --out=<file.png> [--tab=N] [--inspect=<card_id>] [--rank=N] [--filter=<faction>] [--swap=<card_id>]
-##   [--scope=<faction>] [--reveal=<chest type>] [--scroll=<px>]
+##   [--scope=<faction>] [--reveal=<chest type>] [--scroll=<px>] [--settings] [--quests]
 
 
 func _initialize() -> void:
@@ -19,6 +19,8 @@ func _capture() -> void:
 	var scope := ""
 	var reveal := ""
 	var scroll := -1
+	var settings := false
+	var show_quests := false
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--out="):
 			out = arg.trim_prefix("--out=")
@@ -36,6 +38,10 @@ func _capture() -> void:
 			scope = arg.trim_prefix("--scope=")
 		elif arg.begins_with("--reveal="):
 			reveal = arg.trim_prefix("--reveal=")
+		elif arg == "--settings":
+			settings = true
+		elif arg == "--quests":
+			show_quests = true
 		elif arg.begins_with("--scroll="):
 			scroll = int(arg.trim_prefix("--scroll="))
 	var registry := CardRegistry.load_default()
@@ -53,6 +59,7 @@ func _capture() -> void:
 	profile.add_card("ig_tinkerer_pip", 4)
 	profile.add_card("sf_censer_bearer", 9)
 	profile.gold = 2400
+	profile.xp = 260
 	profile.gems = 240
 	profile.road_claimed = PackedStringArray(["road_25", "road_50"])
 	var now := 1765800000.0
@@ -85,6 +92,10 @@ func _capture() -> void:
 		await process_frame
 		await process_frame
 		(menu._pages[tab].get_node("Scroll") as ScrollContainer).scroll_vertical = scroll
+	if settings:
+		menu.open_settings()
+	if show_quests:
+		menu.show_quests()
 	if not inspect.is_empty():
 		var inspector := menu.inspect(inspect)
 		inspector.set_rank(rank)

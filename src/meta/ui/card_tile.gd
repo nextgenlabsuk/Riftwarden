@@ -27,6 +27,8 @@ var copies: int = 0
 var needed: int = 0
 ## True when the level up is affordable now (copies and gold).
 var upgradable: bool = false
+## Small strip tiles: no name line, a taller portrait.
+var compact: bool = false
 var _pulse: float = 0.0
 
 
@@ -94,12 +96,15 @@ func _draw() -> void:
 		var strength := 0.35 + (0.25 * sin(_pulse * 5.0) if highlighted else 0.0)
 		for i in 3:
 			_rounded(rect.grow(2.0 + i * 2.0), Color(glow, strength / (i + 1)), 14.0 + i * 2.0)
-	_rounded(rect, rarity_color.darkened(0.15), 12.0)
+	var frame := OrnateStyle.make(rarity_color.lightened(0.18), rarity_color.darkened(0.55), MenuTheme.GOLD if rarity == "Legendary" else MenuTheme.GOLD_DARK, 1.5, 12.0)
+	frame.shadow_size = 4.0
+	frame.shine = 0.25
+	draw_style_box(frame, rect)
 	var inner := rect.grow(-(5.0 if rarity == "Legendary" else 4.0 if rarity == "Epic" else 3.0))
 	_rounded(inner, MenuTheme.PANEL_DARK, 9.0)
 
 	# Portrait placeholder: faction gradient, light rays and a monogram.
-	var portrait := Rect2(inner.position + Vector2(4, 4), Vector2(inner.size.x - 8, inner.size.y * 0.66))
+	var portrait := Rect2(inner.position + Vector2(4, 4), Vector2(inner.size.x - 8, inner.size.y * (0.76 if compact else 0.66)))
 	var top := faction_color.darkened(0.15)
 	var bottom := faction_color.darkened(0.7)
 	var steps := 12
@@ -137,7 +142,7 @@ func _draw_picture(picture: Texture2D, portrait: Rect2) -> void:
 
 func _draw_after_portrait(font: Font, rect: Rect2, inner: Rect2, portrait: Rect2, rarity: String, rarity_color: Color) -> void:
 	# Name and rarity strip (skipped on tiny tiles, where they can't fit).
-	if size.x < 90.0:
+	if size.x < 90.0 and not compact:
 		_draw_overlays(font, rect, inner, portrait)
 		return
 	var name_size := MenuTheme.FONT_SMALL if size.x >= 130 else 13
@@ -145,8 +150,9 @@ func _draw_after_portrait(font: Font, rect: Rect2, inner: Rect2, portrait: Rect2
 	while name_size > 10 and font.get_string_size(card_name, HORIZONTAL_ALIGNMENT_LEFT, -1, name_size).x > inner.size.x - 8:
 		name_size -= 1
 	var name_y := portrait.end.y + name_size + 6
-	draw_string(font, Vector2(inner.position.x, name_y), str(card.get("name", "")),
-		HORIZONTAL_ALIGNMENT_CENTER, inner.size.x, name_size, MenuTheme.TEXT)
+	if not compact:
+		draw_string(font, Vector2(inner.position.x, name_y), str(card.get("name", "")),
+			HORIZONTAL_ALIGNMENT_CENTER, inner.size.x, name_size, MenuTheme.TEXT)
 	if level > 0 and not locked:
 		_draw_progress(font, inner, rarity_color)
 	else:
@@ -166,6 +172,14 @@ func _draw_after_portrait(font: Font, rect: Rect2, inner: Rect2, portrait: Rect2
 
 
 func _draw_overlays(font: Font, rect: Rect2, inner: Rect2, portrait: Rect2) -> void:
+	# Rarity gem where the portrait meets the name plate.
+	if size.x >= 90.0:
+		var g := Vector2(portrait.get_center().x, portrait.end.y)
+		var gem_color := MenuTheme.rarity_color(str(card.get("rarity", "")))
+		var r := 7.0
+		draw_colored_polygon(PackedVector2Array([g + Vector2(0, -r - 2), g + Vector2(r + 2, 0), g + Vector2(0, r + 2), g + Vector2(-r - 2, 0)]), MenuTheme.GOLD_DARK)
+		draw_colored_polygon(PackedVector2Array([g + Vector2(0, -r), g + Vector2(r, 0), g + Vector2(0, r), g + Vector2(-r, 0)]), gem_color)
+		draw_colored_polygon(PackedVector2Array([g + Vector2(0, -r), g + Vector2(r * 0.5, -r * 0.2), g + Vector2(-r * 0.5, -r * 0.2)]), gem_color.lightened(0.55))
 	if not tag.is_empty():
 		var tag_width := font.get_string_size(tag, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x + 14
 		var tag_rect := Rect2(inner.position + Vector2(6, 6), Vector2(tag_width, 20))
