@@ -218,14 +218,14 @@ func test_portrait_hud_frames_the_island() -> void:
 		assert_true(free.grow(2.0).has_point(at), "tile %d at %s" % [tile, at])
 
 
-func test_wave_banner_and_wallet() -> void:
-	arena.hud.set_player(1250, 3400, 2)
+func test_wave_banner_and_battle_controls() -> void:
 	arena._sync_all()
 	assert_eq((arena.hud.find_child("WaveLabel", true, false) as Label).text, "WAVE 0 / 30")
 	assert_true((arena.hud.find_child("BossLabel", true, false) as Label).text.begins_with("Golem Chief"))
 	assert_eq((arena.hud.find_child("ManaLabel", true, false) as Label).text, "MANA: %d" % floori(arena.battle.mana))
-	assert_eq((arena.hud.find_child("TrophyLabel", true, false) as Label).text, "1,250")
-	assert_eq(arena.hud.avatar.level, 2)
+	assert_eq((arena.hud.find_child("LivesLabel", true, false) as Label).text, "3/3")
+	assert_not_null(arena.hud.find_child("SpeedToggle", true, false))
+	assert_not_null(arena.hud.find_child("Pause", true, false))
 	assert_false((arena.hud.find_child("UnitPanel", true, false) as Control).visible, "unit details hide until a unit is tapped")
 
 

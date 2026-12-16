@@ -36,7 +36,6 @@ func _capture() -> void:
 		arena.deck = PackedStringArray(deck_arg.split(","))
 	root.add_child(arena)
 	arena.set_process(false)
-	arena.hud.set_player(1250, 3400, 1)
 	for i in 3:
 		await process_frame
 	arena.battle.mana = 2000.0

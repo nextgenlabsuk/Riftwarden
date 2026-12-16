@@ -7,6 +7,12 @@ var lives: int = 3:
 		lives = value
 		queue_redraw()
 var max_lives: int = 3
+## Drawn size; 1.0 = 40 px hearts, 48 px apart.
+var heart_scale: float = 1.0:
+	set(value):
+		heart_scale = value
+		custom_minimum_size = Vector2(150, 44) * value
+		queue_redraw()
 
 
 func _init() -> void:
@@ -17,6 +23,7 @@ func _init() -> void:
 func _draw() -> void:
 	var full := ArenaSkin.texture("heart_full")
 	var empty := ArenaSkin.texture("heart_empty")
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2(heart_scale, heart_scale))
 	for i in max_lives:
 		var center := Vector2(22 + i * 48, 22)
 		var skin := full if i < lives else empty

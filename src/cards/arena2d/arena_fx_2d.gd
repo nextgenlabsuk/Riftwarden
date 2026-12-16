@@ -102,7 +102,40 @@ func shake(camera: Camera2D, strength: float = 4.0) -> void:
 	tween.tween_property(camera, "offset", Vector2.ZERO, 0.04)
 
 
+## Captions still rising (Label nodes), so a new one never lands on another.
+var _captions: Array[Label] = []
+
+## Most captions stacked in one spot; later ones are dropped.
+const MAX_STACK := 2
+const CAPTION_STEP := 26.0
+
+
+## A rising caption (ability names, Miss, Crit). If it would overlap one that
+## is still rising, it moves up above it; the same words over the same spot,
+## or a third caption in one spot, are dropped, so busy fights never pile
+## names on top of each other.
 func float_text(at: Vector2, text: String, colour: Color) -> void:
+	_captions = _captions.filter(func(c: Label) -> bool: return is_instance_valid(c) and not c.is_queued_for_deletion())
+	var rect := Rect2(at - Vector2(110, 15), Vector2(220, 30))
+	var width := clampf(text.length() * 10.0 + 16.0, 40.0, 220.0)
+	var probe := Rect2(at.x - width * 0.5, rect.position.y, width, 26.0)
+	var lifted := 0
+	var moved := true
+	while moved:
+		moved = false
+		for other in _captions:
+			var other_width := clampf(other.text.length() * 10.0 + 16.0, 40.0, 220.0)
+			var other_rect := Rect2(other.position.x + 110.0 - other_width * 0.5, other.position.y + 2.0, other_width, 26.0)
+			if probe.intersects(other_rect):
+				if other.text == text:
+					return  # the same words are already rising here
+				probe.position.y = other_rect.position.y - CAPTION_STEP
+				lifted += 1
+				moved = true
+				break
+		if lifted >= MAX_STACK:
+			return
+	rect.position.y = probe.position.y
 	var label := Label.new()
 	label.text = text
 	label.add_theme_font_size_override("font_size", 18)
@@ -110,14 +143,21 @@ func float_text(at: Vector2, text: String, colour: Color) -> void:
 	label.add_theme_color_override("font_outline_color", Color("#2b241b"))
 	label.add_theme_constant_override("outline_size", 6)
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	label.size = Vector2(220, 30)
-	label.position = at - Vector2(110, 15)
+	label.size = rect.size
+	label.position = rect.position
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(label)
 	var tween := label.create_tween().set_parallel()
 	tween.tween_property(label, "position:y", label.position.y - 36.0, 0.9)
 	tween.tween_property(label, "modulate:a", 0.0, 0.9).set_delay(0.4)
 	tween.chain().tween_callback(label.queue_free)
+	_captions.append(label)
+
+
+## Captions on screen now (tests).
+func live_captions() -> Array[Label]:
+	_captions = _captions.filter(func(c: Label) -> bool: return is_instance_valid(c) and not c.is_queued_for_deletion())
+	return _captions
 
 
 class _Shape:
